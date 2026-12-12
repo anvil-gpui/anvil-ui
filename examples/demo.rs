@@ -1,4 +1,6 @@
 use anvil_ui::{
+    Alert, Breadcrumbs, Chip, DatePicker, Drawer, Kbd, Link, Listbox, Pagination, Popover, Skeleton,
+    Table, Textarea, alert, chip, listbox, table,
     Accordion, Avatar, AvatarGroup, Divider, Dropdown, Progress, RadioGroup, Select, Slider,
     Spinner, Tabs, Toast, Toaster, avatar, toast,
     Badge, Button, Card, Checkbox, Input, InputEvent, Modal, Switch, Theme, badge,
@@ -28,6 +30,15 @@ struct Demo {
     select: Entity<Select>,
     dropdown: Entity<Dropdown>,
     toaster: Entity<Toaster>,
+    tags: Vec<SharedString>,
+    loaded: bool,
+    drawer: bool,
+    table_page: usize,
+    row: Option<usize>,
+    pick: Option<usize>,
+    bio: Entity<Textarea>,
+    date: Entity<DatePicker>,
+    popover: Entity<Popover>,
 }
 
 impl Demo {
@@ -90,6 +101,27 @@ impl Demo {
                 .danger_item("Delete file", action("Delete file"))
         });
         let toaster = cx.new(|_| Toaster::new());
+        let bio = cx.new(|cx| {
+            Textarea::new(cx).label("Bio").placeholder("A few lines about you").description("Enter adds a new line.")
+        });
+        let date = cx.new(|cx| DatePicker::new(cx).label("Release date").placeholder("Pick a date"));
+        let popover = cx.new(|cx| {
+            Popover::new(cx)
+                .trigger(|_, _| Button::new("pop", "What is GPUI?").variant(Variant::Bordered).into_any_element())
+                .content(|_, cx| {
+                    let muted = Theme::of(cx).muted;
+                    div()
+                        .w(px(240.))
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(div().text_sm().font_weight(FontWeight::MEDIUM).child("GPUI"))
+                        .child(div().text_xs().text_color(muted).child("The GPU UI framework behind the Zed editor."))
+                        .into_any_element()
+                })
+        });
+        cx.subscribe(&bio, |_, _, _, cx| cx.notify()).detach();
+        cx.subscribe(&date, |_, _, _, cx| cx.notify()).detach();
         cx.subscribe(&slider, |_, _, _, cx| cx.notify()).detach();
         cx.subscribe(&select, |_, _, _, cx| cx.notify()).detach();
 
@@ -110,11 +142,192 @@ impl Demo {
             select,
             dropdown,
             toaster,
+            tags: vec!["rust".into(), "gpui".into(), "desktop".into()],
+            loaded: false,
+            drawer: false,
+            table_page: 1,
+            row: None,
+            pick: Some(0),
+            bio,
+            date,
+            popover,
         }
     }
 }
 
 impl Demo {
+    fn data_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::of(cx);
+        let heading = |t: &'static str| div().text_xl().child(t);
+        let me = cx.entity().downgrade();
+
+        let mut chips = div().flex().flex_wrap().gap_2();
+        for (i, tag) in self.tags.iter().enumerate() {
+            let me = me.clone();
+            chips = chips.child(
+                Chip::new(SharedString::from(format!("tag-{tag}")), tag.clone())
+                    .variant(chip::Variant::Flat)
+                    .color(chip::Color::Primary)
+                    .on_close(move |_, cx| {
+                        me.update(cx, |this, cx| {
+                            this.tags.remove(i);
+                            cx.notify();
+                        })
+                        .ok();
+                    }),
+            );
+        }
+
+        let left = div()
+            .w(px(320.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(heading("Content"))
+            .child(Breadcrumbs::new("crumbs").item("Projects").item("anvil-ui").item("src"))
+            .child(
+                Alert::new("Build passed")
+                    .description("All 32 components compiled.")
+                    .color(alert::Color::Primary),
+            )
+            .child(chips)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .text_sm()
+                    .text_color(theme.muted)
+                    .child("Command palette")
+                    .child(Kbd::new(["ctrl", "shift", "p"])),
+            )
+            .child(Link::new("repo", "Read the source").href("https://github.com/anvil-gpui/anvil-ui").external(true))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(Skeleton::new("sk-avatar").size(px(40.)).rounded_full().loaded(self.loaded).child(
+                        Avatar::new("Ada Lovelace").color(avatar::Color::Primary),
+                    ))
+                    .child(
+                        Skeleton::new("sk-text")
+                            .w(px(160.))
+                            .h(px(14.))
+                            .loaded(self.loaded)
+                            .child(div().text_sm().child("Ada Lovelace")),
+                    ),
+            )
+            .child(
+                Button::new("load", if self.loaded { "Show skeleton" } else { "Load profile" })
+                    .size(Size::Sm)
+                    .variant(Variant::Flat)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.loaded = !this.loaded;
+                        cx.notify();
+                    })),
+            );
+
+        let date = self.date.read(cx).date().map(|d| d.to_string()).unwrap_or("no date".into());
+        let chars = self.bio.read(cx).text().chars().count();
+        let middle = div()
+            .w(px(320.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(heading("Forms"))
+            .child(self.bio.clone())
+            .child(self.date.clone())
+            .child(div().text_sm().text_color(theme.muted).child(format!("{chars} characters · {date}")))
+            .child(
+                div()
+                    .flex()
+                    .gap_3()
+                    .child(self.popover.clone())
+                    .child(Button::new("drawer", "Open drawer").variant(Variant::Bordered).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.drawer = true;
+                            cx.notify();
+                        },
+                    ))),
+            )
+            .when(self.drawer, |d| {
+                let close = cx.listener(|this, _: &(), _, cx| {
+                    this.drawer = false;
+                    cx.notify();
+                });
+                let close = std::rc::Rc::new(close);
+                let (c1, c2) = (close.clone(), close);
+                d.child(
+                    Drawer::new("settings")
+                        .title("Settings")
+                        .on_close(move |w, cx| c1(&(), w, cx))
+                        .child("Drawers slide in from any edge of the window.")
+                        .footer(Button::new("close-drawer", "Done").color(Color::Primary).on_click(move |_, w, cx| c2(&(), w, cx))),
+                )
+            });
+
+        let people = [
+            ("Ada Lovelace", "Maintainer", "Active"),
+            ("Alan Turing", "Reviewer", "Active"),
+            ("Grace Hopper", "Contributor", "Away"),
+            ("Edsger Dijkstra", "Contributor", "Active"),
+            ("Barbara Liskov", "Reviewer", "Away"),
+            ("Donald Knuth", "Contributor", "Active"),
+        ];
+        let per_page = 3;
+        let start = (self.table_page - 1) * per_page;
+        let mut t = Table::new("people")
+            .column("Name")
+            .column("Role")
+            .column_width("Status", px(90.))
+            .selection(table::Selection::Single)
+            .selected(self.row)
+            .on_row_click(cx.listener(|this, i: &usize, _, cx| {
+                this.row = Some(*i);
+                cx.notify();
+            }));
+        for (name, role, status) in people.iter().skip(start).take(per_page) {
+            let badge = Badge::new(*status)
+                .variant(badge::Variant::Dot)
+                .color(if *status == "Active" { badge::Color::Primary } else { badge::Color::Default });
+            t = t.row([div().child(*name).into_any_element(), div().child(*role).into_any_element(), badge.into_any_element()]);
+        }
+
+        let right = div()
+            .w(px(420.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(heading("Data"))
+            .child(t)
+            .child(
+                Pagination::new("people-pages")
+                    .total(people.len().div_ceil(per_page))
+                    .page(self.table_page)
+                    .on_change(cx.listener(|this, p: &usize, _, cx| {
+                        this.table_page = *p;
+                        this.row = None;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Listbox::new("theme-pick")
+                    .section("Theme")
+                    .item_with_description("Dark", "Black ground, light text")
+                    .item_with_description("Light", "White ground, dark text")
+                    .selection(listbox::Selection::Single)
+                    .selected(self.pick)
+                    .bordered_container(true)
+                    .on_action(cx.listener(|this, i: &usize, _, cx| {
+                        this.pick = Some(*i);
+                        cx.notify();
+                    })),
+            );
+
+        div().flex().gap_12().child(left).child(middle).child(right)
+    }
+
     fn more_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
         let heading = |t: &'static str| div().text_xl().child(t);
@@ -346,7 +559,7 @@ impl Render for Demo {
                 )
             });
 
-        let tabs = Tabs::new("pages").tab("Basics").tab("More").selected(self.page).on_change(cx.listener(
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").selected(self.page).on_change(cx.listener(
             |this, i: &usize, _, cx| {
                 this.page = *i;
                 cx.notify();
@@ -355,8 +568,10 @@ impl Render for Demo {
 
         let page = if self.page == 0 {
             div().flex().gap_12().child(buttons).child(inputs).child(more).into_any_element()
-        } else {
+        } else if self.page == 1 {
             self.more_page(cx).into_any_element()
+        } else {
+            self.data_page(cx).into_any_element()
         };
 
         div()
@@ -377,7 +592,7 @@ fn main() {
     application().run(|cx: &mut App| {
         anvil_ui::init(cx);
         cx.set_global(Theme::dark());
-        let bounds = Bounds::centered(None, size(px(1320.), px(760.)), cx);
+        let bounds = Bounds::centered(None, size(px(1320.), px(820.)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),

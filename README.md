@@ -12,7 +12,7 @@ anvil-ui = { git = "https://github.com/anvil-gpui/anvil-ui" }
 ```rust
 use anvil_ui::{Button, Input, Theme, button::{Color, Variant}};
 
-anvil_ui::init(cx); // key bindings for Input
+anvil_ui::init(cx); // key bindings for Input and Textarea
 cx.set_global(Theme::dark());
 
 Button::new("save", "Save")
@@ -26,6 +26,7 @@ let email = cx.new(|cx| Input::new(cx).label("Email").placeholder("you@example.c
 
 ![Anvil UI demo](docs/demo.png)
 ![Anvil UI demo, second page](docs/demo-more.png)
+![Anvil UI demo, third page](docs/demo-data.png)
 
 Run the demo:
 
@@ -54,6 +55,19 @@ cargo run --example demo
 - [x] Toast (default, primary, danger · auto-dismiss)
 - [x] Avatar and avatar group (initials or image · sm, md, lg · bordered)
 - [x] Divider (horizontal, vertical, labelled)
+- [x] Textarea (flat, bordered, faded, underlined · sm, md, lg · min and max rows)
+- [x] Date picker and calendar (flat, bordered, faded)
+- [x] Link (default, primary, danger · sm, md, lg · underline, external)
+- [x] Breadcrumbs (light, solid, bordered · collapse with max items)
+- [x] Pagination (flat, bordered, light · siblings, boundaries)
+- [x] Table (sorting, single selection, striped, empty state)
+- [x] Listbox (sections, descriptions, single and multiple selection)
+- [x] Alert (flat, solid, bordered, faded · closable)
+- [x] Skeleton (pulse, loaded)
+- [x] Drawer (left, right, top, bottom · sm, md, lg, full)
+- [x] Popover (bottom, top, right)
+- [x] Chip (solid, flat, bordered, dot · closable, selectable)
+- [x] Kbd (platform-aware key names)
 
 Each component has its own example, named after its file in `src/`: `cargo run --example select`, `cargo run --example toast`, and so on.
 
