@@ -25,6 +25,7 @@ let email = cx.new(|cx| Input::new(cx).label("Email").placeholder("you@example.c
 ```
 
 ![Anvil UI demo](docs/demo.png)
+![Anvil UI demo, second page](docs/demo-more.png)
 
 Run the demo:
 
@@ -42,8 +43,19 @@ cargo run --example demo
 - [x] Badge (solid, flat, bordered, dot · default, primary, danger · sm, md, lg)
 - [x] Tooltip (default, primary, danger)
 - [x] Modal (title, body, footer · sm, md, lg)
+- [x] Select (flat, bordered, faded, underlined · sm, md, lg)
+- [x] Dropdown (items, shortcuts, danger items, separators)
+- [x] Radio group (vertical, horizontal · default, primary, danger · sm, md, lg)
+- [x] Slider (min, max, step · default, primary, danger · sm, md, lg)
+- [x] Tabs (solid, bordered, light, underlined · sm, md, lg · full width)
+- [x] Accordion (light, shadow, bordered, splitted)
+- [x] Progress (default, primary, danger · sm, md, lg · label, value)
+- [x] Spinner (default, primary, danger · sm, md, lg)
+- [x] Toast (default, primary, danger · auto-dismiss)
+- [x] Avatar and avatar group (initials or image · sm, md, lg · bordered)
+- [x] Divider (horizontal, vertical, labelled)
 
-Each component has its own example: `cargo run --example checkbox` (also `switch`, `card`, `badge`, `tooltip`, `modal`).
+Each component has its own example, named after its file in `src/`: `cargo run --example select`, `cargo run --example toast`, and so on.
 
 Design inspired by HeroUI (MIT). Not affiliated with HeroUI.
 

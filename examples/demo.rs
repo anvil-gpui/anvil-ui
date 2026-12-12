@@ -1,4 +1,6 @@
 use anvil_ui::{
+    Accordion, Avatar, AvatarGroup, Divider, Dropdown, Progress, RadioGroup, Select, Slider,
+    Spinner, Tabs, Toast, Toaster, avatar, toast,
     Badge, Button, Card, Checkbox, Input, InputEvent, Modal, Switch, Theme, badge,
     button::{Color, Size, Variant},
     input, tooltip,
@@ -17,6 +19,15 @@ struct Demo {
     name: Entity<Input>,
     email: Entity<Input>,
     inputs: Vec<Entity<Input>>,
+    page: usize,
+    plan: Option<usize>,
+    faq: Vec<usize>,
+    upload: f32,
+    last_action: SharedString,
+    slider: Entity<Slider>,
+    select: Entity<Select>,
+    dropdown: Entity<Dropdown>,
+    toaster: Entity<Toaster>,
 }
 
 impl Demo {
@@ -56,7 +67,156 @@ impl Demo {
         })
         .collect();
 
-        Self { clicks: 0, agree: true, notify: false, open: false, name, email, inputs }
+        let slider = cx.new(|cx| Slider::new(cx).label("Volume").show_value(true).value(40.));
+        let select = cx.new(|cx| {
+            Select::new(cx).label("Framework").placeholder("Pick one").options(["GPUI", "Iced", "egui", "Slint"])
+        });
+        let me = cx.entity().downgrade();
+        let action = move |name: &'static str| {
+            let me = me.clone();
+            move |_: &mut Window, cx: &mut App| {
+                me.update(cx, |this, cx| {
+                    this.last_action = name.into();
+                    cx.notify();
+                })
+                .ok();
+            }
+        };
+        let dropdown = cx.new(|cx| {
+            Dropdown::new(cx, "Actions")
+                .item("New file", action("New file"))
+                .item("Copy link", action("Copy link"))
+                .separator()
+                .danger_item("Delete file", action("Delete file"))
+        });
+        let toaster = cx.new(|_| Toaster::new());
+        cx.subscribe(&slider, |_, _, _, cx| cx.notify()).detach();
+        cx.subscribe(&select, |_, _, _, cx| cx.notify()).detach();
+
+        Self {
+            clicks: 0,
+            agree: true,
+            notify: false,
+            open: false,
+            name,
+            email,
+            inputs,
+            page: 0,
+            plan: Some(1),
+            faq: vec![0],
+            upload: 40.,
+            last_action: "none yet".into(),
+            slider,
+            select,
+            dropdown,
+            toaster,
+        }
+    }
+}
+
+impl Demo {
+    fn more_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::of(cx);
+        let heading = |t: &'static str| div().text_xl().child(t);
+        let slider = self.slider.read(cx).get_value();
+        let framework = self.select.read(cx).selected_label().cloned().unwrap_or("nothing".into());
+
+        let left = div()
+            .w(px(320.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(heading("Display"))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(Avatar::new("Ada Lovelace").color(avatar::Color::Primary))
+                    .child(Avatar::new("Grace Hopper").bordered(true))
+                    .child(
+                        AvatarGroup::new()
+                            .child(Avatar::new("Alan Turing").size(avatar::Size::Sm))
+                            .child(Avatar::new("Edsger Dijkstra").size(avatar::Size::Sm))
+                            .child(Avatar::new("Barbara Liskov").size(avatar::Size::Sm).color(avatar::Color::Danger)),
+                    ),
+            )
+            .child(Divider::new().label("loading"))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_6()
+                    .child(Spinner::new("spin-a"))
+                    .child(Spinner::new("spin-b").label("Syncing")),
+            )
+            .child(Progress::new().label("Uploading").value(self.upload).show_value(true))
+            .child(Button::new("more", "Upload 10% more").size(Size::Sm).variant(Variant::Flat).on_click(
+                cx.listener(|this, _, _, cx| {
+                    this.upload = (this.upload + 10.) % 110.;
+                    cx.notify();
+                }),
+            ))
+            .child(Divider::new())
+            .child(
+                Button::new("toast", "Show a toast").color(Color::Primary).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.toaster.update(cx, |t, cx| {
+                            t.push(
+                                Toast::new("Saved")
+                                    .description("Your changes are live.")
+                                    .color(toast::Color::Primary),
+                                cx,
+                            )
+                        });
+                    },
+                )),
+            );
+
+        let middle = div()
+            .w(px(320.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(heading("Choose"))
+            .child(
+                RadioGroup::new("plan")
+                    .label("Plan")
+                    .option("Hobby")
+                    .option("Pro")
+                    .option("Team")
+                    .selected(self.plan)
+                    .on_change(cx.listener(|this, i: &usize, _, cx| {
+                        this.plan = Some(*i);
+                        cx.notify();
+                    })),
+            )
+            .child(self.slider.clone())
+            .child(self.select.clone())
+            .child(self.dropdown.clone())
+            .child(div().text_sm().text_color(theme.muted).child(format!(
+                "Volume {slider:.0} · {framework} · last action: {}",
+                self.last_action
+            )));
+
+        let right = div().w(px(380.)).flex().flex_col().gap_4().child(heading("Reveal")).child(
+            Accordion::new("faq")
+                .variant(anvil_ui::accordion::Variant::Splitted)
+                .item("Is it native?", div().child("Yes. GPUI draws every pixel on the GPU."))
+                .item("Does it theme?", div().child("Every component reads one Theme global."))
+                .item("Is it free?", div().child("MIT or Apache-2.0, your choice."))
+                .expanded(self.faq.clone())
+                .on_toggle(cx.listener(|this, i: &usize, _, cx| {
+                    if let Some(p) = this.faq.iter().position(|x| x == i) {
+                        this.faq.remove(p);
+                    } else {
+                        this.faq.push(*i);
+                    }
+                    cx.notify();
+                })),
+        );
+
+        div().flex().gap_12().child(left).child(middle).child(right)
     }
 }
 
@@ -186,16 +346,30 @@ impl Render for Demo {
                 )
             });
 
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").selected(self.page).on_change(cx.listener(
+            |this, i: &usize, _, cx| {
+                this.page = *i;
+                cx.notify();
+            },
+        ));
+
+        let page = if self.page == 0 {
+            div().flex().gap_12().child(buttons).child(inputs).child(more).into_any_element()
+        } else {
+            self.more_page(cx).into_any_element()
+        };
+
         div()
             .size_full()
             .flex()
-            .gap_12()
+            .flex_col()
+            .gap_6()
             .p_8()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(buttons)
-            .child(inputs)
-            .child(more)
+            .child(tabs)
+            .child(page)
+            .child(self.toaster.clone())
     }
 }
 
@@ -203,7 +377,7 @@ fn main() {
     application().run(|cx: &mut App| {
         anvil_ui::init(cx);
         cx.set_global(Theme::dark());
-        let bounds = Bounds::centered(None, size(px(1320.), px(680.)), cx);
+        let bounds = Bounds::centered(None, size(px(1320.), px(760.)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
