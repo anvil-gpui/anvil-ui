@@ -1,16 +1,19 @@
 use anvil_ui::{
-    Button, Input, InputEvent, Theme,
+    Badge, Button, Card, Checkbox, Input, InputEvent, Modal, Switch, Theme, badge,
     button::{Color, Size, Variant},
-    input,
+    input, tooltip,
 };
 use gpui::{
-    App, Bounds, Context, Entity, SharedString, Window, WindowBounds, WindowOptions, div,
+    App, Bounds, Context, Entity, FontWeight, SharedString, Window, WindowBounds, WindowOptions, div,
     prelude::*, px, size,
 };
 use gpui_platform::application;
 
 struct Demo {
     clicks: usize,
+    agree: bool,
+    notify: bool,
+    open: bool,
     name: Entity<Input>,
     email: Entity<Input>,
     inputs: Vec<Entity<Input>>,
@@ -53,7 +56,7 @@ impl Demo {
         })
         .collect();
 
-        Self { clicks: 0, name, email, inputs }
+        Self { clicks: 0, agree: true, notify: false, open: false, name, email, inputs }
     }
 }
 
@@ -99,7 +102,7 @@ impl Render for Demo {
                     .flex()
                     .gap_3()
                     .items_center()
-                    .child(Button::new("count", "Click me").color(Color::Primary).on_click(
+                    .child(Button::new("count", "Click me").color(Color::Primary).tooltip(tooltip::tooltip("Adds one")).on_click(
                         cx.listener(|this, _, _, cx| {
                             this.clicks += 1;
                             cx.notify();
@@ -123,6 +126,66 @@ impl Render for Demo {
             .child(self.email.clone())
             .children(self.inputs.iter().cloned());
 
+        let more = div()
+            .w(px(300.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(div().text_xl().child("More"))
+            .child(Checkbox::new("agree").label("I agree to the terms").checked(self.agree).on_change(
+                cx.listener(|this, v: &bool, _, cx| {
+                    this.agree = *v;
+                    cx.notify();
+                }),
+            ))
+            .child(Switch::new("notify").label("Notifications").checked(self.notify).on_change(
+                cx.listener(|this, v: &bool, _, cx| {
+                    this.notify = *v;
+                    cx.notify();
+                }),
+            ))
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(Badge::new("New").color(badge::Color::Primary))
+                    .child(Badge::new("Beta").variant(badge::Variant::Flat).color(badge::Color::Primary))
+                    .child(Badge::new("Failing").variant(badge::Variant::Bordered).color(badge::Color::Danger))
+                    .child(Badge::new("Online").variant(badge::Variant::Dot).color(badge::Color::Primary)),
+            )
+            .child(
+                Card::new()
+                    .header(div().font_weight(FontWeight::MEDIUM).child("Delete project"))
+                    .child(div().text_sm().text_color(theme.muted).child("This removes the project and its builds."))
+                    .footer(Button::new("del", "Delete…").color(Color::Danger).size(Size::Sm).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.open = true;
+                            cx.notify();
+                        }),
+                    )),
+            )
+            .when(self.open, |d| {
+                let close = cx.listener(|this, _: &(), _, cx| {
+                    this.open = false;
+                    cx.notify();
+                });
+                let close = std::rc::Rc::new(close);
+                let (c1, c2, c3) = (close.clone(), close.clone(), close);
+                d.child(
+                    Modal::new("confirm")
+                        .title("Delete project?")
+                        .on_close(move |w, cx| c1(&(), w, cx))
+                        .child("You can't undo this.")
+                        .footer(
+                            div()
+                                .flex()
+                                .gap_2()
+                                .child(Button::new("cancel", "Cancel").variant(Variant::Flat).on_click(move |_, w, cx| c2(&(), w, cx)))
+                                .child(Button::new("ok", "Delete").color(Color::Danger).on_click(move |_, w, cx| c3(&(), w, cx))),
+                        ),
+                )
+            });
+
         div()
             .size_full()
             .flex()
@@ -132,6 +195,7 @@ impl Render for Demo {
             .text_color(theme.foreground)
             .child(buttons)
             .child(inputs)
+            .child(more)
     }
 }
 
@@ -139,7 +203,7 @@ fn main() {
     application().run(|cx: &mut App| {
         anvil_ui::init(cx);
         cx.set_global(Theme::dark());
-        let bounds = Bounds::centered(None, size(px(1000.), px(640.)), cx);
+        let bounds = Bounds::centered(None, size(px(1320.), px(680.)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),

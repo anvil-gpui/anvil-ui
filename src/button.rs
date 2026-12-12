@@ -1,5 +1,5 @@
 use gpui::{
-    App, ClickEvent, ElementId, Hsla, IntoElement, ParentElement, RenderOnce, SharedString,
+    AnyView, App, ClickEvent, ElementId, Hsla, IntoElement, ParentElement, RenderOnce, SharedString,
     Styled, Window, div, prelude::*, transparent_black,
 };
 
@@ -30,6 +30,7 @@ pub enum Size {
     Lg,
 }
 
+type TooltipBuilder = Box<dyn Fn(&mut Window, &mut App) -> AnyView + 'static>;
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
 #[derive(IntoElement)]
@@ -41,6 +42,7 @@ pub struct Button {
     size: Size,
     disabled: bool,
     on_click: Option<ClickHandler>,
+    tooltip: Option<TooltipBuilder>,
 }
 
 impl Button {
@@ -53,6 +55,7 @@ impl Button {
             size: Size::default(),
             disabled: false,
             on_click: None,
+            tooltip: None,
         }
     }
 
@@ -73,6 +76,12 @@ impl Button {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Show a tooltip on hover, e.g. `.tooltip(anvil_ui::tooltip::tooltip("Save"))`.
+    pub fn tooltip(mut self, f: impl Fn(&mut Window, &mut App) -> AnyView + 'static) -> Self {
+        self.tooltip = Some(Box::new(f));
         self
     }
 
@@ -120,6 +129,11 @@ impl RenderOnce for Button {
             Size::Sm => el.h_8().px_3().text_xs().rounded_lg(),
             Size::Md => el.h_10().px_4().text_sm().rounded_xl(),
             Size::Lg => el.h_12().px_6().text_base().rounded_xl(),
+        };
+
+        let el = match self.tooltip {
+            Some(t) => el.tooltip(t),
+            None => el,
         };
 
         if self.disabled {

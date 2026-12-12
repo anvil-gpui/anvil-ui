@@ -24,6 +24,8 @@ Button::new("save", "Save")
 let email = cx.new(|cx| Input::new(cx).label("Email").placeholder("you@example.com"));
 ```
 
+![Anvil UI demo](docs/demo.png)
+
 Run the demo:
 
 ```sh
@@ -32,14 +34,16 @@ cargo run --example demo
 
 ## Components
 
-- [x] Button (solid, bordered, flat, ghost · default, primary, danger · sm, md, lg)
+- [x] Button (solid, bordered, flat, ghost · default, primary, danger · sm, md, lg · tooltip)
 - [x] Input (flat, bordered, faded, underlined · sm, md, lg · label, description, error)
-- [ ] Checkbox
-- [ ] Switch
-- [ ] Card
-- [ ] Badge
-- [ ] Tooltip
-- [ ] Modal
+- [x] Checkbox (default, primary, danger · sm, md, lg)
+- [x] Switch (default, primary, danger · sm, md, lg)
+- [x] Card (header, body, footer · shadow, bordered)
+- [x] Badge (solid, flat, bordered, dot · default, primary, danger · sm, md, lg)
+- [x] Tooltip (default, primary, danger)
+- [x] Modal (title, body, footer · sm, md, lg)
+
+Each component has its own example: `cargo run --example checkbox` (also `switch`, `card`, `badge`, `tooltip`, `modal`).
 
 Design inspired by HeroUI (MIT). Not affiliated with HeroUI.
 
