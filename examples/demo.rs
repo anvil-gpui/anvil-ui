@@ -1,4 +1,6 @@
 use anvil_ui::{
+    AreaChart, BarChart, Column, DataGrid, Kanban, KanbanCard, KanbanEvent, Notice, Sonner, Tree, TreeEvent,
+    TreeNode,
     Autocomplete, ColorPicker, ColorPickerEvent, Command, CommandEvent, CommandItem, Panel, PanelGroup,
     Alert, Breadcrumbs, Chip, DatePicker, Drawer, Kbd, Link, Listbox, Pagination, Popover, Skeleton,
     Table, Textarea, alert, chip, listbox, table,
@@ -52,9 +54,100 @@ struct Demo {
     color: Entity<ColorPicker>,
     panels: Entity<PanelGroup>,
     focus: gpui::FocusHandle,
+    grid: Entity<DataGrid>,
+    board: Entity<Kanban>,
+    tree: Entity<Tree>,
+    sonner: Entity<Sonner>,
 }
 
 impl Demo {
+    fn boards_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::of(cx);
+        let heading = |t: &'static str| div().text_xl().child(t);
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        let stars = [12., 30., 55., 70., 96., 140., 180., 230., 260., 320., 390., 470.];
+        let forks = [1., 3., 6., 8., 12., 15., 21., 26., 30., 38., 44., 52.];
+        let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+        let builds = [14., 22., 19., 27., 31., 8., 5.];
+        let selected = self.grid.read(cx).selected_rows().len();
+        let top = div()
+            .flex()
+            .gap_6()
+            .h(px(300.))
+            .child(
+                div()
+                    .w(px(240.))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(heading("Tree"))
+                    .child(
+                        div()
+                            .flex_1()
+                            .rounded_xl()
+                            .border_1()
+                            .border_color(theme.border)
+                            .overflow_hidden()
+                            .child(self.tree.clone()),
+                    ),
+            )
+            .child(
+                div()
+                    .w(px(400.))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(heading("Charts"))
+                    .child(
+                        AreaChart::new("stars")
+                            .height(px(150.))
+                            .data(months.iter().zip(stars).map(|(m, v)| ((*m).into(), v)).collect())
+                            .series("Forks", forks.to_vec(), gpui::hsla(0.42, 0.6, 0.5, 1.)),
+                    )
+                    .child(
+                        BarChart::new("builds")
+                            .height(px(110.))
+                            .data(days.iter().zip(builds).map(|(d, v)| ((*d).into(), v)).collect()),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex()
+                            .items_baseline()
+                            .gap_3()
+                            .child(heading("Data grid"))
+                            .child(div().text_sm().text_color(theme.muted).child(format!("100,000 rows · {selected} selected"))),
+                    )
+                    .child(div().flex_1().child(self.grid.clone())),
+            );
+        div()
+            .flex()
+            .flex_col()
+            .gap_6()
+            .child(top)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex()
+                            .items_baseline()
+                            .gap_3()
+                            .child(heading("Kanban"))
+                            .child(div().text_sm().text_color(theme.muted).child("Drag a card to another column")),
+                    )
+                    .child(self.board.clone()),
+            )
+    }
+
     fn flagship_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
         let color = self.color.read(cx).get_value();
@@ -228,6 +321,82 @@ impl Demo {
             ColorPicker::new(cx).value(swatch(212.)).swatches([swatch(0.), swatch(32.), swatch(140.), swatch(212.), swatch(280.)])
         });
         cx.subscribe(&color, |_, _, _: &ColorPickerEvent, cx| cx.notify()).detach();
+        let sonner = cx.new(|_| Sonner::new());
+        let names = ["Ada", "Alan", "Grace", "Edsger", "Barbara", "Donald", "Linus", "Margaret"];
+        let statuses = ["Active", "Invited", "Paused"];
+        let rows = (0..100_000usize)
+            .map(|i| {
+                vec![
+                    SharedString::from((i + 1).to_string()),
+                    SharedString::from(format!("{} {}", names[i % names.len()], i / names.len())),
+                    SharedString::from(format!("{:.2}", ((i * 7919) % 100_000) as f32 / 100.)),
+                    SharedString::from(statuses[(i / 3) % 3]),
+                ]
+            })
+            .collect();
+        let grid = cx.new(|cx| {
+            DataGrid::new(cx)
+                .column(Column::new("id", "ID").width(px(80.)).sortable(true).align_right(true))
+                .column(Column::new("name", "Name").width(px(170.)).sortable(true))
+                .column(Column::new("amount", "Amount").width(px(110.)).sortable(true).align_right(true))
+                .column(Column::new("status", "Status").sortable(true))
+                .rows(rows)
+                .striped(true)
+        });
+        let board = cx.new(|cx| {
+            Kanban::new(cx)
+                .column(
+                    "todo",
+                    "To do",
+                    vec![
+                        KanbanCard::new("rich-text", "Rich text editor").tag("flagship"),
+                        KanbanCard::new("domain", "Custom domain for the site"),
+                    ],
+                )
+                .column(
+                    "doing",
+                    "In progress",
+                    vec![KanbanCard::new("grid", "Data grid column reorder").tag("feature")],
+                )
+                .column("done", "Done", vec![KanbanCard::new("palette", "Command palette").tag("flagship")])
+        });
+        cx.subscribe(&board, |this, b, e: &KanbanEvent, cx| {
+            let KanbanEvent::Move { card, to_column, .. } = e;
+            let col = b.read(cx).columns()[*to_column].title.clone();
+            let n = Notice::new(format!("Moved to {col}")).description(format!("Card {card}"));
+            this.sonner.update(cx, |s, cx| s.push(n, cx));
+        })
+        .detach();
+        let files = ["lib.rs", "button.rs", "chart.rs", "data_grid.rs", "kanban.rs", "sonner.rs", "tree.rs"];
+        let tree = cx.new(|cx| {
+            Tree::new(cx)
+                .nodes(vec![
+                    TreeNode::branch(
+                        "src",
+                        "src",
+                        files.iter().map(|f| TreeNode::leaf(format!("src/{f}"), *f)).collect(),
+                    ),
+                    TreeNode::branch(
+                        "examples",
+                        "examples",
+                        vec![TreeNode::leaf("examples/demo.rs", "demo.rs")],
+                    ),
+                    TreeNode::branch(
+                        "big",
+                        "big (5,000 files)",
+                        (0..5_000).map(|i| TreeNode::leaf(format!("big/{i}"), format!("file_{i}.txt"))).collect(),
+                    ),
+                    TreeNode::leaf("Cargo.toml", "Cargo.toml"),
+                    TreeNode::leaf("README.md", "README.md"),
+                ])
+                .expanded(["src"])
+        });
+        cx.subscribe(&tree, |this, _, e: &TreeEvent, cx| {
+            let TreeEvent::Select(id) = e;
+            let n = Notice::new("Opened").description(id.clone());
+            this.sonner.update(cx, |s, cx| s.push(n, cx));
+        })
+        .detach();
         let pane = |label: &'static str| {
             Panel::new(move |_, cx| {
                 let theme = Theme::of(cx);
@@ -292,6 +461,10 @@ impl Demo {
             color,
             panels,
             focus: cx.focus_handle(),
+            grid,
+            board,
+            tree,
+            sonner,
         }
     }
 }
@@ -700,7 +873,7 @@ impl Render for Demo {
                 )
             });
 
-        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").selected(self.page).on_change(cx.listener(
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").selected(self.page).on_change(cx.listener(
             |this, i: &usize, _, cx| {
                 this.page = *i;
                 cx.notify();
@@ -713,8 +886,10 @@ impl Render for Demo {
             self.more_page(cx).into_any_element()
         } else if self.page == 2 {
             self.data_page(cx).into_any_element()
-        } else {
+        } else if self.page == 3 {
             self.flagship_page(cx).into_any_element()
+        } else {
+            self.boards_page(cx).into_any_element()
         };
 
         div()
@@ -731,6 +906,7 @@ impl Render for Demo {
             .on_action(cx.listener(|this, _: &TogglePalette, w, cx| this.cmd.update(cx, |c, cx| c.toggle(w, cx))))
             .child(self.toaster.clone())
             .child(self.cmd.clone())
+            .child(self.sonner.clone())
     }
 }
 

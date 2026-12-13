@@ -12,7 +12,7 @@ anvil-ui = { git = "https://github.com/anvil-gpui/anvil-ui" }
 ```rust
 use anvil_ui::{Button, Input, Theme, button::{Color, Variant}};
 
-anvil_ui::init(cx); // key bindings for Input, Textarea, Command and Autocomplete
+anvil_ui::init(cx); // key bindings for Input, Textarea, Command, Autocomplete and Tree
 cx.set_global(Theme::dark());
 
 Button::new("save", "Save")
@@ -28,6 +28,7 @@ let email = cx.new(|cx| Input::new(cx).label("Email").placeholder("you@example.c
 ![Anvil UI demo, second page](docs/demo-more.png)
 ![Anvil UI demo, third page](docs/demo-data.png)
 ![Anvil UI demo, flagship page](docs/demo-flagship.png)
+![Anvil UI demo, boards page](docs/demo-boards.png)
 
 Run the demo:
 
@@ -76,6 +77,11 @@ cargo run --example demo
 - [x] Autocomplete (match highlighting, keyboard navigation, custom values)
 - [x] Resizable panels (nested groups, min and max sizes, double-click reset), in the style of react-resizable-panels
 - [x] Color picker (saturation square, hue strip, hex field, swatches), in the style of react-colorful
+- [x] Data grid (100k rows virtualised, sorting, multi-select, column resize), in the style of TanStack Table
+- [x] Toast stack (stacked cards, hover to expand, actions, loading to success), in the style of Sonner
+- [x] Kanban board (native drag and drop between columns), in the style of dnd-kit
+- [x] Tree view (virtualised, indent guides, keyboard navigation), in the style of react-arborist
+- [x] Charts (line, area, bar · hover tooltip, grow-in animation), in the style of Recharts
 
 Each component has its own example, named after its file in `src/`: `cargo run --example select`, `cargo run --example toast`, and so on.
 
