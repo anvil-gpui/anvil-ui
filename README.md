@@ -12,7 +12,7 @@ anvil-ui = { git = "https://github.com/anvil-gpui/anvil-ui" }
 ```rust
 use anvil_ui::{Button, Input, Theme, button::{Color, Variant}};
 
-anvil_ui::init(cx); // key bindings for Input and Textarea
+anvil_ui::init(cx); // key bindings for Input, Textarea, Command and Autocomplete
 cx.set_global(Theme::dark());
 
 Button::new("save", "Save")
@@ -27,6 +27,7 @@ let email = cx.new(|cx| Input::new(cx).label("Email").placeholder("you@example.c
 ![Anvil UI demo](docs/demo.png)
 ![Anvil UI demo, second page](docs/demo-more.png)
 ![Anvil UI demo, third page](docs/demo-data.png)
+![Anvil UI demo, flagship page](docs/demo-flagship.png)
 
 Run the demo:
 
@@ -68,6 +69,13 @@ cargo run --example demo
 - [x] Popover (bottom, top, right)
 - [x] Chip (solid, flat, bordered, dot · closable, selectable)
 - [x] Kbd (platform-aware key names)
+
+### Flagship
+
+- [x] Command palette (fuzzy search, groups, shortcuts, keyboard navigation), in the style of cmdk
+- [x] Autocomplete (match highlighting, keyboard navigation, custom values)
+- [x] Resizable panels (nested groups, min and max sizes, double-click reset), in the style of react-resizable-panels
+- [x] Color picker (saturation square, hue strip, hex field, swatches), in the style of react-colorful
 
 Each component has its own example, named after its file in `src/`: `cargo run --example select`, `cargo run --example toast`, and so on.
 

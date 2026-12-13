@@ -1,4 +1,5 @@
 use anvil_ui::{
+    Autocomplete, ColorPicker, ColorPickerEvent, Command, CommandEvent, CommandItem, Panel, PanelGroup,
     Alert, Breadcrumbs, Chip, DatePicker, Drawer, Kbd, Link, Listbox, Pagination, Popover, Skeleton,
     Table, Textarea, alert, chip, listbox, table,
     Accordion, Avatar, AvatarGroup, Divider, Dropdown, Progress, RadioGroup, Select, Slider,
@@ -12,6 +13,12 @@ use gpui::{
     prelude::*, px, size,
 };
 use gpui_platform::application;
+
+gpui::actions!(demo, [TogglePalette]);
+#[cfg(target_os = "macos")]
+const TOGGLE_KEY: &str = "cmd-k";
+#[cfg(not(target_os = "macos"))]
+const TOGGLE_KEY: &str = "ctrl-k";
 
 struct Demo {
     clicks: usize,
@@ -39,9 +46,71 @@ struct Demo {
     bio: Entity<Textarea>,
     date: Entity<DatePicker>,
     popover: Entity<Popover>,
+    cmd: Entity<Command>,
+    last_cmd: SharedString,
+    animal: Entity<Autocomplete>,
+    color: Entity<ColorPicker>,
+    panels: Entity<PanelGroup>,
+    focus: gpui::FocusHandle,
 }
 
 impl Demo {
+    fn flagship_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::of(cx);
+        let color = self.color.read(cx).get_value();
+        let animal = self.animal.read(cx).value().unwrap_or("none".into());
+        let left = div()
+            .w(px(300.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(div().text_xl().child("Command palette"))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(Button::new("palette", "Open palette").color(Color::Primary).on_click(cx.listener(
+                        |this, _, w, cx| this.cmd.update(cx, |c, cx| c.open(w, cx)),
+                    )))
+                    .child(Kbd::secondary("k")),
+            )
+            .child(div().text_sm().text_color(theme.muted).child(format!("Last command: {}", self.last_cmd)))
+            .child(div().text_xl().child("Autocomplete"))
+            .child(self.animal.clone())
+            .child(div().text_sm().text_color(theme.muted).child(format!("Picked: {animal}")));
+        let middle = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(div().text_xl().child("Color picker"))
+            .child(self.color.clone())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(div().size(px(32.)).rounded_lg().bg(color))
+                    .child(div().text_sm().text_color(theme.muted).child(anvil_ui::color_picker::to_hex(color))),
+            );
+        let right = div()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(div().text_xl().child("Resizable panels"))
+            .child(
+                div()
+                    .h(px(420.))
+                    .rounded_xl()
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(theme.border)
+                    .child(self.panels.clone()),
+            );
+        div().flex().gap_12().child(left).child(middle).child(right)
+    }
+
     fn new(cx: &mut Context<Self>) -> Self {
         let name = cx.new(|cx| Input::new(cx).label("Name").placeholder("Ada Lovelace"));
         let email = cx.new(|cx| {
@@ -121,6 +190,72 @@ impl Demo {
                 })
         });
         cx.subscribe(&bio, |_, _, _, cx| cx.notify()).detach();
+        let item = |id: &'static str, label: &'static str| CommandItem::new(id, label);
+        let cmd = cx.new(|cx| {
+            Command::new(cx)
+                .placeholder("Type a command or search...")
+                .group(
+                    "Suggestions",
+                    vec![
+                        item("new-file", "New file").shortcut("ctrl n"),
+                        item("open-folder", "Open folder").shortcut("ctrl o"),
+                        item("toggle-theme", "Toggle theme").keywords(["dark", "light"]),
+                    ],
+                )
+                .group(
+                    "Files",
+                    vec![item("lib", "src/lib.rs"), item("button", "src/button.rs"), item("readme", "README.md")],
+                )
+                .group(
+                    "Settings",
+                    vec![item("keys", "Keyboard shortcuts").shortcut("ctrl k ctrl s"), item("font", "Font size")],
+                )
+        });
+        cx.subscribe(&cmd, |this, _, e: &CommandEvent, cx| {
+            let CommandEvent::Select(id) = e;
+            this.last_cmd = id.clone();
+            cx.notify();
+        })
+        .detach();
+        let animal = cx.new(|cx| {
+            Autocomplete::new(cx).label("Favourite animal").placeholder("Search animals").items([
+                "Badger", "Cat", "Dog", "Fox", "Hedgehog", "Koala", "Narwhal", "Otter", "Panda", "Quokka", "Sloth",
+                "Tiger",
+            ])
+        });
+        let swatch = |h: f32| gpui::hsla(h / 360., 0.75, 0.55, 1.);
+        let color = cx.new(|cx| {
+            ColorPicker::new(cx).value(swatch(212.)).swatches([swatch(0.), swatch(32.), swatch(140.), swatch(212.), swatch(280.)])
+        });
+        cx.subscribe(&color, |_, _, _: &ColorPickerEvent, cx| cx.notify()).detach();
+        let pane = |label: &'static str| {
+            Panel::new(move |_, cx| {
+                let theme = Theme::of(cx);
+                div()
+                    .size_full()
+                    .bg(theme.surface)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_sm()
+                    .text_color(theme.muted)
+                    .child(label)
+                    .into_any_element()
+            })
+        };
+        let inner = cx.new(|cx| {
+            PanelGroup::new(cx)
+                .vertical()
+                .with_handle(true)
+                .panel(pane("Editor").default_size(70.).min_size(20.))
+                .panel(pane("Terminal").default_size(30.).min_size(10.))
+        });
+        let panels = cx.new(|cx| {
+            PanelGroup::new(cx)
+                .with_handle(true)
+                .panel(pane("Files").default_size(22.).min_size(10.).max_size(40.))
+                .panel(Panel::new(move |_, _| inner.clone().into_any_element()).default_size(78.))
+        });
         cx.subscribe(&date, |_, _, _, cx| cx.notify()).detach();
         cx.subscribe(&slider, |_, _, _, cx| cx.notify()).detach();
         cx.subscribe(&select, |_, _, _, cx| cx.notify()).detach();
@@ -151,6 +286,12 @@ impl Demo {
             bio,
             date,
             popover,
+            cmd,
+            last_cmd: "nothing yet".into(),
+            animal,
+            color,
+            panels,
+            focus: cx.focus_handle(),
         }
     }
 }
@@ -559,7 +700,7 @@ impl Render for Demo {
                 )
             });
 
-        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").selected(self.page).on_change(cx.listener(
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").selected(self.page).on_change(cx.listener(
             |this, i: &usize, _, cx| {
                 this.page = *i;
                 cx.notify();
@@ -570,8 +711,10 @@ impl Render for Demo {
             div().flex().gap_12().child(buttons).child(inputs).child(more).into_any_element()
         } else if self.page == 1 {
             self.more_page(cx).into_any_element()
-        } else {
+        } else if self.page == 2 {
             self.data_page(cx).into_any_element()
+        } else {
+            self.flagship_page(cx).into_any_element()
         };
 
         div()
@@ -584,21 +727,30 @@ impl Render for Demo {
             .text_color(theme.foreground)
             .child(tabs)
             .child(page)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &TogglePalette, w, cx| this.cmd.update(cx, |c, cx| c.toggle(w, cx))))
             .child(self.toaster.clone())
+            .child(self.cmd.clone())
     }
 }
 
 fn main() {
     application().run(|cx: &mut App| {
         anvil_ui::init(cx);
+        cx.bind_keys([gpui::KeyBinding::new(TOGGLE_KEY, TogglePalette, None)]);
         cx.set_global(Theme::dark());
-        let bounds = Bounds::centered(None, size(px(1320.), px(820.)), cx);
+        let bounds = Bounds::centered(None, size(px(1320.), px(780.)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()
             },
-            |_, cx| cx.new(Demo::new),
+            |window, cx| {
+                let demo = cx.new(Demo::new);
+                let focus = demo.read(cx).focus.clone();
+                focus.focus(window, cx);
+                demo
+            },
         )
         .detach_and_log_err(cx);
         cx.activate(true);
