@@ -14,6 +14,7 @@ _Last updated: 2026-12-14_
 
 ## Open checks
 
+- Site deploy for `b07726c` failed on GitHub (stuck in queue); a re-run was started 2026-12-14. If the live site still says 51, re-run it: `gh run rerun 49159228291` in anvil-ui-site.
 - Dropzone: dropping files from Explorer and the file picker are untested by hand (needs a real OS drag).
 
 ## Next up
