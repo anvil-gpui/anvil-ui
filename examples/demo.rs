@@ -1,4 +1,6 @@
 use anvil_ui::{
+    DiffView, Heatmap, Markdown, OtpEvent, OtpInput, ScheduleItem, Scheduler, SchedulerEvent,
+    date_picker::Date, date_range::add_days,
     Carousel, CodeBlock, ContextMenu, ContextMenuEvent, DateRangePicker, MenuItem, MultiSelect,
     code_block::Lang,
     AreaChart, BarChart, Column, DataGrid, Kanban, KanbanCard, KanbanEvent, Notice, Sonner, Tree, TreeEvent,
@@ -64,9 +66,50 @@ struct Demo {
     stack: Entity<MultiSelect>,
     dates: Entity<DateRangePicker>,
     slides: Entity<Carousel>,
+    diff: Entity<DiffView>,
+    sched: Entity<Scheduler>,
+    otp: Entity<OtpInput>,
+    activity: Vec<(Date, u32)>,
 }
 
 impl Demo {
+    fn docs_page(&self) -> impl IntoElement {
+        const DOC: &str = "# Release notes\n\nAnvil UI **0.1** ships *fifty-one* components. Read the [README](https://github.com/anvil-gpui/anvil-ui) or run `cargo run --example demo`.\n\n> Every component is plain Rust: builders, enums and listeners.\n\n## Checklist\n\n- [x] Markdown and diff viewer\n- [x] Week scheduler\n- [ ] Rich text editor\n\n| Component | Kind |\n|---|---|\n| Markdown | Stateless |\n| DiffView | Entity |\n\n```rust\nlet md = Markdown::new(\"notes\", source);\n```\n";
+        div()
+            .size_full()
+            .flex()
+            .gap_8()
+            .child(
+                div()
+                    .id("docs-md")
+                    .w(px(460.))
+                    .h_full()
+                    .overflow_y_scroll()
+                    .child(Markdown::new("demo-md", DOC)),
+            )
+            .child(div().id("docs-diff").flex_1().h_full().overflow_y_scroll().child(self.diff.clone()))
+    }
+
+    fn planner_page(&self) -> impl IntoElement {
+        let today = Date::new(2026, 12, 13);
+        div()
+            .size_full()
+            .flex()
+            .gap_8()
+            .child(div().flex_1().h_full().child(self.sched.clone()))
+            .child(
+                div()
+                    .w(px(420.))
+                    .flex()
+                    .flex_col()
+                    .gap_8()
+                    .child(div().text_xl().child("Activity"))
+                    .child(Heatmap::new("demo-heat").end(today).weeks(26).values(self.activity.clone()))
+                    .child(div().text_xl().child("Sign in"))
+                    .child(self.otp.clone()),
+            )
+    }
+
     fn content_page(&self, _cx: &mut Context<Self>) -> impl IntoElement {
         const CODE: &str = r#"use anvil_ui::{Command, CommandItem, Theme};
 
@@ -524,6 +567,68 @@ fn main() {
             }
             c
         });
+        const OLD: &str = "pub fn total(items: &[Item]) -> u32 {\n    let mut sum = 0;\n    for item in items {\n        sum += item.price;\n    }\n    sum\n}\n\npub fn label(n: u32) -> String {\n    format!(\"{n} items\")\n}\n\npub fn is_empty(items: &[Item]) -> bool {\n    items.len() == 0\n}\n";
+        const NEW: &str = "pub fn total(items: &[Item]) -> u32 {\n    items.iter().map(|i| i.price).sum()\n}\n\npub fn label(n: u32) -> String {\n    format!(\"{n} items\")\n}\n\npub fn is_empty(items: &[Item]) -> bool {\n    items.is_empty()\n}\n";
+        let diff = cx.new(|cx| {
+            DiffView::new(cx).old(OLD).new_text(NEW).language(anvil_ui::code_block::Lang::Rust).filename("src/cart.rs")
+        });
+        let monday = Date::new(2026, 12, 7);
+        let d = |n| add_days(monday, n);
+        let item = |id: &str, title: &str, day: Date, start: u16, end: u16, color: anvil_ui::chip::Color| ScheduleItem {
+            id: id.to_string().into(),
+            title: title.to_string().into(),
+            day,
+            start,
+            end,
+            color,
+        };
+        use anvil_ui::chip::Color as C;
+        let mut items: Vec<ScheduleItem> =
+            (0..5).map(|i| item(&format!("standup{i}"), "Standup", d(i), 9 * 60 + 30, 10 * 60, C::Default)).collect();
+        items.extend([
+            item("design", "Design review", d(1), 13 * 60, 15 * 60, C::Primary),
+            item("sync", "Roadmap sync", d(2), 11 * 60, 12 * 60 + 30, C::Primary),
+            item("oncall", "Incident handoff", d(2), 12 * 60, 13 * 60, C::Danger),
+            item("one", "1:1 with Sam", d(4), 14 * 60, 14 * 60 + 30, C::Primary),
+        ]);
+        let sched = cx.new(|cx| Scheduler::new(cx).week_of(monday).events(items).hours(8..20).now(d(1), 10 * 60 + 15));
+        cx.subscribe(&sched, |this, s, e: &SchedulerEvent, cx| {
+            let text = match e {
+                SchedulerEvent::Moved(id, ..) => format!("Moved {id}"),
+                SchedulerEvent::Resized(id, _) => format!("Resized {id}"),
+                SchedulerEvent::Selected(_) => return,
+                SchedulerEvent::Created(day, a, b) => {
+                    let (day, a, b) = (*day, *a, *b);
+                    s.update(cx, |s, cx| {
+                        s.push_event(
+                            ScheduleItem { id: format!("new{a}{b}").into(), title: "New event".into(), day, start: a, end: b, color: C::Primary },
+                            cx,
+                        )
+                    });
+                    format!("Created {}:{:02} to {}:{:02}", a / 60, a % 60, b / 60, b % 60)
+                }
+            };
+            this.sonner.update(cx, |s, cx| s.push(Notice::new(text), cx));
+        })
+        .detach();
+        let otp = cx.new(|cx| OtpInput::new(cx).length(6).groups(&[3, 3]).label("Verification code"));
+        cx.subscribe(&otp, |this, _, e: &OtpEvent, cx| {
+            if let OtpEvent::Complete(code) = e {
+                this.sonner.update(cx, |s, cx| s.push(Notice::new(format!("Code {code} entered")), cx));
+            }
+        })
+        .detach();
+        let today = Date::new(2026, 12, 13);
+        let mut seed = 7u64;
+        let activity = (0..26 * 7)
+            .map(|i| {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                let r = (seed >> 33) as u32;
+                let day = add_days(today, -i);
+                let busy = if matches!(day.weekday(), 0 | 6) { 20 } else { 70 };
+                (day, if r % 100 < busy { 1 + r % 12 } else { 0 })
+            })
+            .collect();
         let pane = |label: &'static str| {
             Panel::new(move |_, cx| {
                 let theme = Theme::of(cx);
@@ -596,6 +701,10 @@ fn main() {
             stack,
             dates,
             slides,
+            diff,
+            sched,
+            otp,
+            activity,
         }
     }
 }
@@ -1004,7 +1113,7 @@ impl Render for Demo {
                 )
             });
 
-        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").selected(self.page).on_change(cx.listener(
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").selected(self.page).on_change(cx.listener(
             |this, i: &usize, _, cx| {
                 this.page = *i;
                 cx.notify();
@@ -1021,8 +1130,12 @@ impl Render for Demo {
             self.flagship_page(cx).into_any_element()
         } else if self.page == 4 {
             self.boards_page(cx).into_any_element()
-        } else {
+        } else if self.page == 5 {
             self.content_page(cx).into_any_element()
+        } else if self.page == 6 {
+            self.docs_page().into_any_element()
+        } else {
+            self.planner_page().into_any_element()
         };
 
         div()
@@ -1034,7 +1147,7 @@ impl Render for Demo {
             .bg(theme.background)
             .text_color(theme.foreground)
             .child(tabs)
-            .child(page)
+            .child(div().flex_1().min_h_0().child(page))
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &TogglePalette, w, cx| this.cmd.update(cx, |c, cx| c.toggle(w, cx))))
             .child(self.toaster.clone())

@@ -12,7 +12,7 @@ anvil-ui = { git = "https://github.com/anvil-gpui/anvil-ui" }
 ```rust
 use anvil_ui::{Button, Input, Theme, button::{Color, Variant}};
 
-anvil_ui::init(cx); // key bindings for Input, Textarea, Command, Autocomplete, Tree, Context menu and Multi-select
+anvil_ui::init(cx); // key bindings for Input, Textarea, Command, Autocomplete, Tree, Context menu, Multi-select and OTP input
 cx.set_global(Theme::dark());
 
 Button::new("save", "Save")
@@ -30,6 +30,8 @@ let email = cx.new(|cx| Input::new(cx).label("Email").placeholder("you@example.c
 ![Anvil UI demo, flagship page](docs/demo-flagship.png)
 ![Anvil UI demo, boards page](docs/demo-boards.png)
 ![Anvil UI demo, content page](docs/demo-content.png)
+![Anvil UI demo, docs page](docs/demo-docs.png)
+![Anvil UI demo, planner page](docs/demo-planner.png)
 
 Run the demo:
 
@@ -88,6 +90,11 @@ cargo run --example demo
 - [x] Date range picker (two months, hover preview, presets, apply and clear), in the style of react-day-picker
 - [x] Code block (Rust, TOML, JSON and shell highlighting, line numbers, highlighted lines, copy button), in the style of Shiki
 - [x] Carousel (drag to snap, arrows, dots, loop, autoplay, several slides per view), in the style of Embla
+- [x] Markdown viewer (headings, lists, task lists, tables, quotes, links, highlighted code), in the style of react-markdown
+- [x] Diff viewer (unified and split, collapsed context, changed-span highlight), in the style of react-diff-viewer
+- [x] Week scheduler (drag to move, resize and create, overlapping events, now line), in the style of react-big-calendar
+- [x] Contribution heatmap (month labels, hover tooltip, legend), in the style of react-activity-calendar
+- [x] OTP input (grouped slots, paste, masked, invalid state), in the style of input-otp
 
 Each component has its own example, named after its file in `src/`: `cargo run --example select`, `cargo run --example toast`, and so on.
 
