@@ -32,6 +32,7 @@ let email = cx.new(|cx| Input::new(cx).label("Email").placeholder("you@example.c
 ![Anvil UI demo, content page](docs/demo-content.png)
 ![Anvil UI demo, docs page](docs/demo-docs.png)
 ![Anvil UI demo, planner page](docs/demo-planner.png)
+![Anvil UI demo, app shell page](docs/demo-shell.png)
 
 Run the demo:
 

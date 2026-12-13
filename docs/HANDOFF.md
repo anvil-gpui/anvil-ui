@@ -6,15 +6,15 @@ _Last updated: 2026-12-14_
 
 ## State
 
-- **Library** (`anvil-ui`, this repo): 56 components. Flagship batch 5 (Sidebar, Menubar, File dropzone,
-  Stepper, Sortable list) is integrated, builds clean, tested by hand, **not yet committed**.
-- **Site** (`anvil-ui-site`, sibling checkout): GitHub Pages at https://anvil-gpui.github.io/anvil-ui-site/, still lists 51 components.
+- **Library** (`anvil-ui`, this repo): 56 components, all committed and pushed. The demo (`cargo run --example demo`)
+  has a tab per batch; batch 5 is the "App shell" tab (`docs/demo-shell.png`).
+- **Site** (`anvil-ui-site`, sibling checkout): GitHub Pages at https://anvil-gpui.github.io/anvil-ui-site/, lists 56 components.
+  The flagship showcase shows boards, planner and app shell (the content screenshot was swapped out).
 - Nothing published to crates.io yet; install is via git dependency.
 
-## In progress
+## Open checks
 
-Batch 5 wrap-up: commit, demo screenshot in `docs/`, site update (count + showcase).
-Not verified: dropping files from Explorer onto the Dropzone (needs a real OS drag); the picker and list were not exercised either.
+- Dropzone: dropping files from Explorer and the file picker are untested by hand (needs a real OS drag).
 
 ## Next up
 
@@ -27,6 +27,8 @@ Not verified: dropping files from Explorer onto the Dropzone (needs a real OS dr
 
 ## How to work here
 
+- Screenshots: `docs/` PNGs are the window client area at 125% scaling; the site uses JPEG copies in `assets/img/`.
+- Python edits on Windows: set `PYTHONUTF8=1`, or files with non-ASCII glyphs get truncated.
 - Rust lives at `~/.cargo/bin` (not on the Bash PATH by default).
 - Each component is one file plus one example: `cargo run --example <name>`.
 - Org repo actions go through the local `gh` CLI; the GitHub MCP connector gets a 403 on the org.

@@ -1,4 +1,5 @@
 use anvil_ui::{
+    Dropzone, Menubar, Sidebar, SidebarGroup, SidebarItem, SortItem, Sortable, Stepper,
     DiffView, Heatmap, Markdown, OtpEvent, OtpInput, ScheduleItem, Scheduler, SchedulerEvent,
     date_picker::Date, date_range::add_days,
     Carousel, CodeBlock, ContextMenu, ContextMenuEvent, DateRangePicker, MenuItem, MultiSelect,
@@ -70,11 +71,17 @@ struct Demo {
     sched: Entity<Scheduler>,
     otp: Entity<OtpInput>,
     activity: Vec<(Date, u32)>,
+    sidebar: Entity<Sidebar>,
+    menubar: Entity<Menubar>,
+    stepper: Entity<Stepper>,
+    timeline: Entity<Stepper>,
+    sortable: Entity<Sortable>,
+    dropzone: Entity<Dropzone>,
 }
 
 impl Demo {
     fn docs_page(&self) -> impl IntoElement {
-        const DOC: &str = "# Release notes\n\nAnvil UI **0.1** ships *fifty-one* components. Read the [README](https://github.com/anvil-gpui/anvil-ui) or run `cargo run --example demo`.\n\n> Every component is plain Rust: builders, enums and listeners.\n\n## Checklist\n\n- [x] Markdown and diff viewer\n- [x] Week scheduler\n- [ ] Rich text editor\n\n| Component | Kind |\n|---|---|\n| Markdown | Stateless |\n| DiffView | Entity |\n\n```rust\nlet md = Markdown::new(\"notes\", source);\n```\n";
+        const DOC: &str = "# Release notes\n\nAnvil UI **0.1** ships *fifty-six* components. Read the [README](https://github.com/anvil-gpui/anvil-ui) or run `cargo run --example demo`.\n\n> Every component is plain Rust: builders, enums and listeners.\n\n## Checklist\n\n- [x] Markdown and diff viewer\n- [x] Week scheduler\n- [ ] Rich text editor\n\n| Component | Kind |\n|---|---|\n| Markdown | Stateless |\n| DiffView | Entity |\n\n```rust\nlet md = Markdown::new(\"notes\", source);\n```\n";
         div()
             .size_full()
             .flex()
@@ -88,6 +95,32 @@ impl Demo {
                     .child(Markdown::new("demo-md", DOC)),
             )
             .child(div().id("docs-diff").flex_1().h_full().overflow_y_scroll().child(self.diff.clone()))
+    }
+
+    fn shell_page(&self) -> impl IntoElement {
+        let heading = |t: &'static str| div().text_xl().child(t);
+        div()
+            .size_full()
+            .flex()
+            .gap_8()
+            .child(div().h_full().rounded_xl().overflow_hidden().child(self.sidebar.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .gap_6()
+                    .child(self.menubar.clone())
+                    .child(self.stepper.clone())
+                    .child(
+                        div()
+                            .flex()
+                            .gap_8()
+                            .child(div().flex_1().flex().flex_col().gap_4().child(heading("Sortable list")).child(self.sortable.clone()))
+                            .child(div().flex_1().flex().flex_col().gap_4().child(heading("File dropzone")).child(self.dropzone.clone())),
+                    ),
+            )
+            .child(div().w(px(220.)).flex().flex_col().gap_4().child(heading("Order")).child(self.timeline.clone()))
     }
 
     fn planner_page(&self) -> impl IntoElement {
@@ -620,6 +653,73 @@ fn main() {
         .detach();
         let today = Date::new(2026, 12, 13);
         let mut seed = 7u64;
+        let sidebar = cx.new(|_| {
+            Sidebar::new()
+                .selected("p-beta")
+                .expanded(["projects"])
+                .header(|c| div().text_sm().font_weight(FontWeight::SEMIBOLD).child(if c { "A" } else { "Anvil Inc." }).into_any_element())
+                .footer(|c| div().text_sm().child(if c { "JD" } else { "Jane Doe" }).into_any_element())
+                .groups(vec![
+                    SidebarGroup::new("Platform", vec![
+                        SidebarItem::new("home", "⌂", "Home"),
+                        SidebarItem::new("inbox", "✉", "Inbox").badge(12),
+                        SidebarItem::new("projects", "▣", "Projects").children(vec![
+                            SidebarItem::new("p-alpha", "•", "Alpha"),
+                            SidebarItem::new("p-beta", "•", "Beta").badge(3),
+                        ]),
+                    ]),
+                    SidebarGroup::new("Account", vec![
+                        SidebarItem::new("settings", "⚙", "Settings"),
+                        SidebarItem::new("billing", "$", "Billing"),
+                    ]),
+                ])
+        });
+        let menubar = cx.new(|cx| {
+            Menubar::new(cx)
+                .menu("File", vec![
+                    MenuItem::action("new", "New").shortcut("Ctrl+N"),
+                    MenuItem::action("open", "Open...").shortcut("Ctrl+O"),
+                    MenuItem::separator(),
+                    MenuItem::action("save", "Save").shortcut("Ctrl+S"),
+                ])
+                .menu("Edit", vec![
+                    MenuItem::action("undo", "Undo").shortcut("Ctrl+Z"),
+                    MenuItem::action("copy", "Copy").shortcut("Ctrl+C"),
+                    MenuItem::action("paste", "Paste").shortcut("Ctrl+V"),
+                ])
+                .menu("View", vec![MenuItem::action("zoom", "Zoom In").shortcut("Ctrl++")])
+        });
+        let stepper = cx.new(|_| {
+            Stepper::new()
+                .step_with("Account", "Your email")
+                .step_with("Profile", "About you")
+                .step_with("Confirm", "Review")
+                .active_step(1)
+        });
+        let timeline = cx.new(|_| {
+            Stepper::new()
+                .vertical(true)
+                .step_with("Order placed", "Mon 9:12")
+                .step_with("Packed", "Mon 14:30")
+                .step_with("Shipped", "Tue 08:05")
+                .step_with("Delivered", "Expected Wed")
+                .active_step(2)
+        });
+        let sortable = cx.new(|cx| {
+            Sortable::new(cx)
+                .item(SortItem::new("t0", "Ship v1").description("Pinned").disabled(true))
+                .item(SortItem::new("t1", "Fix login bug").description("Blocks QA"))
+                .item(SortItem::new("t2", "Write docs"))
+                .item(SortItem::new("t3", "Refactor theme").description("Nice to have"))
+        });
+        let dropzone = cx.new(|cx| {
+            let mut z = Dropzone::new().max_files(5);
+            let files = [std::path::PathBuf::from("README.md"), std::path::PathBuf::from("docs/demo.png")];
+            z.add_paths(&files, cx);
+            z.set_progress(&files[1], 0.62, cx);
+            z
+        });
+
         let activity = (0..26 * 7)
             .map(|i| {
                 seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -705,6 +805,12 @@ fn main() {
             sched,
             otp,
             activity,
+            sidebar,
+            menubar,
+            stepper,
+            timeline,
+            sortable,
+            dropzone,
         }
     }
 }
@@ -1113,7 +1219,7 @@ impl Render for Demo {
                 )
             });
 
-        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").selected(self.page).on_change(cx.listener(
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").tab("App shell").selected(self.page).on_change(cx.listener(
             |this, i: &usize, _, cx| {
                 this.page = *i;
                 cx.notify();
@@ -1134,8 +1240,10 @@ impl Render for Demo {
             self.content_page(cx).into_any_element()
         } else if self.page == 6 {
             self.docs_page().into_any_element()
-        } else {
+        } else if self.page == 7 {
             self.planner_page().into_any_element()
+        } else {
+            self.shell_page().into_any_element()
         };
 
         div()
