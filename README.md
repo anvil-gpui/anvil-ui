@@ -12,7 +12,7 @@ anvil-ui = { git = "https://github.com/anvil-gpui/anvil-ui" }
 ```rust
 use anvil_ui::{Button, Input, Theme, button::{Color, Variant}};
 
-anvil_ui::init(cx); // key bindings for Input, Textarea, Command, Autocomplete and Tree
+anvil_ui::init(cx); // key bindings for Input, Textarea, Command, Autocomplete, Tree, Context menu and Multi-select
 cx.set_global(Theme::dark());
 
 Button::new("save", "Save")
@@ -29,6 +29,7 @@ let email = cx.new(|cx| Input::new(cx).label("Email").placeholder("you@example.c
 ![Anvil UI demo, third page](docs/demo-data.png)
 ![Anvil UI demo, flagship page](docs/demo-flagship.png)
 ![Anvil UI demo, boards page](docs/demo-boards.png)
+![Anvil UI demo, content page](docs/demo-content.png)
 
 Run the demo:
 
@@ -82,6 +83,11 @@ cargo run --example demo
 - [x] Kanban board (native drag and drop between columns), in the style of dnd-kit
 - [x] Tree view (virtualised, indent guides, keyboard navigation), in the style of react-arborist
 - [x] Charts (line, area, bar · hover tooltip, grow-in animation), in the style of Recharts
+- [x] Context menu (right-click, submenus, checkbox items, shortcuts, keyboard navigation), in the style of Radix ContextMenu
+- [x] Multi-select (closable chips, creatable options, selection limit, backspace to remove), in the style of react-select
+- [x] Date range picker (two months, hover preview, presets, apply and clear), in the style of react-day-picker
+- [x] Code block (Rust, TOML, JSON and shell highlighting, line numbers, highlighted lines, copy button), in the style of Shiki
+- [x] Carousel (drag to snap, arrows, dots, loop, autoplay, several slides per view), in the style of Embla
 
 Each component has its own example, named after its file in `src/`: `cargo run --example select`, `cargo run --example toast`, and so on.
 

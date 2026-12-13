@@ -1,4 +1,6 @@
 use anvil_ui::{
+    Carousel, CodeBlock, ContextMenu, ContextMenuEvent, DateRangePicker, MenuItem, MultiSelect,
+    code_block::Lang,
     AreaChart, BarChart, Column, DataGrid, Kanban, KanbanCard, KanbanEvent, Notice, Sonner, Tree, TreeEvent,
     TreeNode,
     Autocomplete, ColorPicker, ColorPickerEvent, Command, CommandEvent, CommandItem, Panel, PanelGroup,
@@ -58,9 +60,55 @@ struct Demo {
     board: Entity<Kanban>,
     tree: Entity<Tree>,
     sonner: Entity<Sonner>,
+    menu: Entity<ContextMenu>,
+    stack: Entity<MultiSelect>,
+    dates: Entity<DateRangePicker>,
+    slides: Entity<Carousel>,
 }
 
 impl Demo {
+    fn content_page(&self, _cx: &mut Context<Self>) -> impl IntoElement {
+        const CODE: &str = r#"use anvil_ui::{Command, CommandItem, Theme};
+
+fn main() {
+    application().run(|cx: &mut App| {
+        anvil_ui::init(cx);
+        cx.set_global(Theme::dark());
+        // ctrl-k opens the palette
+        let palette = cx.new(|cx| Command::new(cx)
+            .group("Files", vec![CommandItem::new("lib", "src/lib.rs")]));
+    });
+}"#;
+        let heading = |t: &'static str| div().text_xl().child(t);
+        let left = div()
+            .w(px(380.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(heading("Context menu"))
+            .child(self.menu.clone())
+            .child(heading("Multi-select"))
+            .child(self.stack.clone())
+            .child(heading("Date range"))
+            .child(self.dates.clone());
+        let right = div()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(heading("Carousel"))
+            .child(self.slides.clone())
+            .child(heading("Code block"))
+            .child(
+                CodeBlock::new("demo-code", CODE)
+                    .language(Lang::Rust)
+                    .filename("src/main.rs")
+                    .line_numbers(true)
+                    .highlight_lines(5..=6),
+            );
+        div().flex().gap_12().child(left).child(right)
+    }
+
     fn boards_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
         let heading = |t: &'static str| div().text_xl().child(t);
@@ -397,6 +445,85 @@ impl Demo {
             this.sonner.update(cx, |s, cx| s.push(n, cx));
         })
         .detach();
+        let menu = cx.new(|cx| {
+            ContextMenu::new(cx)
+                .items(vec![
+                    MenuItem::action("copy", "Copy").shortcut("Ctrl+C"),
+                    MenuItem::action("paste", "Paste").shortcut("Ctrl+V"),
+                    MenuItem::action("undo", "Undo").shortcut("Ctrl+Z").disabled(),
+                    MenuItem::separator(),
+                    MenuItem::label("View"),
+                    MenuItem::checkbox("minimap", "Show minimap", true),
+                    MenuItem::submenu(
+                        "Share",
+                        vec![MenuItem::action("link", "Copy link"), MenuItem::action("gist", "Create gist")],
+                    ),
+                    MenuItem::separator(),
+                    MenuItem::action("delete", "Delete").danger(),
+                ])
+                .area(|_, cx| {
+                    let theme = Theme::of(cx);
+                    div()
+                        .h(px(96.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_xl()
+                        .border_2()
+                        .border_dashed()
+                        .border_color(theme.border)
+                        .text_sm()
+                        .text_color(theme.muted)
+                        .child("Right-click here")
+                        .into_any_element()
+                })
+        });
+        cx.subscribe(&menu, |this, _, e: &ContextMenuEvent, cx| {
+            let text = match e {
+                ContextMenuEvent::Action(id) => format!("Menu: {id}"),
+                ContextMenuEvent::Toggle(id, on) => format!("Menu: {id} {}", if *on { "on" } else { "off" }),
+            };
+            this.sonner.update(cx, |s, cx| s.push(Notice::new(text), cx));
+        })
+        .detach();
+        let stack = cx.new(|cx| {
+            MultiSelect::new(cx)
+                .label("Tech stack")
+                .placeholder("Search or add")
+                .options(["Rust", "GPUI", "Go", "Python", "TypeScript", "Zig", "Swift", "Postgres", "Redis", "Linux"])
+                .selected(["Rust", "GPUI"])
+                .creatable(true)
+        });
+        let dates = cx.new(|cx| DateRangePicker::new(cx).label("Release window").placeholder("Pick a date range"));
+        let slides = cx.new(|cx| {
+            let mut c = Carousel::new(cx).height(px(170.)).loop_(true).autoplay(Some(std::time::Duration::from_secs(4)));
+            for (title, sub, a, b) in [
+                ("46 components", "From Button to Carousel", 0x006fee, 0x00b7fa),
+                ("Native on the GPU", "No webview, no runtime", 0xf31260, 0xf5a524),
+                ("One theme", "Light and dark from one struct", 0x17c964, 0x006fee),
+            ] {
+                c = c.slide(move |_, _| {
+                    div()
+                        .size_full()
+                        .rounded_xl()
+                        .bg(gpui::linear_gradient(
+                            135.,
+                            gpui::linear_color_stop(gpui::rgb(a), 0.),
+                            gpui::linear_color_stop(gpui::rgb(b), 1.),
+                        ))
+                        .flex()
+                        .flex_col()
+                        .justify_end()
+                        .px_20()
+                        .py_6()
+                        .text_color(gpui::rgb(0xffffff))
+                        .child(div().text_2xl().font_weight(FontWeight::BOLD).child(title))
+                        .child(div().text_sm().opacity(0.85).child(sub))
+                        .into_any_element()
+                });
+            }
+            c
+        });
         let pane = |label: &'static str| {
             Panel::new(move |_, cx| {
                 let theme = Theme::of(cx);
@@ -465,6 +592,10 @@ impl Demo {
             board,
             tree,
             sonner,
+            menu,
+            stack,
+            dates,
+            slides,
         }
     }
 }
@@ -873,7 +1004,7 @@ impl Render for Demo {
                 )
             });
 
-        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").selected(self.page).on_change(cx.listener(
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").selected(self.page).on_change(cx.listener(
             |this, i: &usize, _, cx| {
                 this.page = *i;
                 cx.notify();
@@ -888,8 +1019,10 @@ impl Render for Demo {
             self.data_page(cx).into_any_element()
         } else if self.page == 3 {
             self.flagship_page(cx).into_any_element()
-        } else {
+        } else if self.page == 4 {
             self.boards_page(cx).into_any_element()
+        } else {
+            self.content_page(cx).into_any_element()
         };
 
         div()
