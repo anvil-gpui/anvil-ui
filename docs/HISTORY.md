@@ -3,10 +3,11 @@
 What shipped, newest first. Commit hashes are in this repo unless marked _site_.
 
 ## 2026-12-14
-- Flagship batch 5: Sidebar, Menubar, File dropzone, Stepper, Sortable list (56 total).
+- `e9e9024` Flagship batch 5: Sidebar, Menubar, File dropzone, Stepper, Sortable list (56 total).
   Menubar shares `level`/`item_mut`/`BoundsMap` with Context menu. Sortable's drop math is a tested `drop_target` fn.
 - Clippy installed and run for the first time; new files are clean.
 - Added HANDOFF, DECISIONS and HISTORY docs.
+- _site_ Site updated to 56 components with the app shell screenshot.
 
 ## 2026-12-13
 - `d1d8a69` Flagship batch 4: Markdown, Diff view, Scheduler, Heatmap, OTP input (51 total).
