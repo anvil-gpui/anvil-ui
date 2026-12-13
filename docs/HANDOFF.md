@@ -12,6 +12,11 @@ _Last updated: 2026-12-14_
   The flagship showcase shows boards, planner and app shell (the content screenshot was swapped out).
 - Nothing published to crates.io yet; install is via git dependency.
 
+## After every batch
+
+Run `python scripts/gen_llms.py` (set `PYTHONUTF8=1` on Windows). It rewrites `llms.txt`, `llms-full.txt`,
+`mcp/components.json` and the site's copies of the llms files. New modules need a `//!` summary line.
+
 ## Open checks
 
 - Site deploy for `b07726c` failed on GitHub (stuck in queue); a re-run was started 2026-12-14. If the live site still says 51, re-run it: `gh run rerun 49159228291` in anvil-ui-site.

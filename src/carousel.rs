@@ -1,3 +1,5 @@
+//! Carousel with drag to snap, arrows, dots, loop, autoplay and several slides per view (Embla style).
+
 use std::{rc::Rc, time::Duration};
 
 use gpui::{

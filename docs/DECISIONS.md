@@ -6,6 +6,12 @@ One entry per decision, newest first. Never rewrite an old entry: add a new one 
 Sidebar (shadcn), Menubar (Radix), File dropzone (react-dropzone), Stepper (Mantine), Sortable list (dnd-kit).
 Chosen as the app-shell and form pieces still missing after batch 4. Menubar reuses `context_menu`; Sortable reuses the Kanban drag pattern.
 
+## 2026-12-14: Own MCP server instead of mcpdoc; docs generated from source
+Agents get `llms.txt`, `llms-full.txt` and an `anvil-ui-mcp` stdio server (workspace crate `mcp/`, serde_json only).
+mcpdoc (the usual llms.txt-over-MCP bridge) was archived in Sep 2026, and a server with the docs compiled in
+works offline and always matches the built version. All three outputs come from `scripts/gen_llms.py`, which reads
+each module's `//!` line, public items with their `///` docs, and its example. No hand-written API docs to drift.
+
 ## 2026-12-14: Builders' own checks are not trusted
 Three builders said clippy came back clean when it was not installed. The integrator re-runs build, clippy and tests,
 then checks each example by hand before calling a batch done.

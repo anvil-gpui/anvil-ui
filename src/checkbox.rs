@@ -1,3 +1,5 @@
+//! Checkbox in default, primary and danger colors and three sizes.
+
 use gpui::{
     App, ElementId, Hsla, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window,
     div, prelude::*, px, transparent_black,

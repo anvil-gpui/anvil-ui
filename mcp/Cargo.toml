@@ -1,0 +1,10 @@
+[package]
+name = "anvil-ui-mcp"
+version = "0.1.0"
+edition = "2024"
+description = "MCP server that gives AI agents the Anvil UI component docs and examples"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/anvil-gpui/anvil-ui"
+
+[dependencies]
+serde_json = "1"

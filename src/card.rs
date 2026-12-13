@@ -1,3 +1,5 @@
+//! Card with header, body and footer slots; shadow or bordered.
+
 use gpui::{
     AnyElement, App, IntoElement, ParentElement, Pixels, RenderOnce, Styled, Window, div,
 };

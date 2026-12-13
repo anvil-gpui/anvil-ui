@@ -1,0 +1,95 @@
+# Anvil UI
+
+> Themed, typed UI components for GPUI (the Rust UI framework behind Zed), version 0.1, 56 components. Builder APIs, HeroUI-inspired design, light and dark themes.
+
+Key facts for writing code with Anvil UI:
+- Call `anvil_ui::init(cx)` once at startup (key bindings) and install a theme: `cx.set_global(Theme::dark())`.
+- Two kinds of component. Elements (Button, Badge, Card, ...) are built inline each render. Entities (Input, Select, DataGrid, ...) are created once with `cx.new(...)`, stored in your view, and report changes through `cx.subscribe(&entity, |this, _, event, cx| ...)`.
+- Every component has a runnable example: `cargo run --example <name>`.
+- Built on gpui 0.3 from crates.io; app startup uses the `gpui_platform` crate.
+
+```toml
+[dependencies]
+anvil-ui = { git = "https://github.com/anvil-gpui/anvil-ui" }
+```
+
+```rust
+use anvil_ui::{Button, Input, Theme, button::{Color, Variant}};
+
+anvil_ui::init(cx); // key bindings for Input, Textarea, Command, Autocomplete, Tree, Context menu, Multi-select, OTP input, Menubar and Sortable list
+cx.set_global(Theme::dark());
+
+Button::new("save", "Save")
+    .color(Color::Primary)
+    .variant(Variant::Solid)
+    .on_click(|_, _, _| println!("saved"));
+
+// Input is an entity: keep it in your view, read it with `.read(cx).text()`
+let email = cx.new(|cx| Input::new(cx).label("Email").placeholder("you@example.com"));
+```
+
+## Components
+
+- [accordion](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/accordion.rs): Accordion with light, shadow, bordered and splitted variants. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/accordion.rs
+- [alert](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/alert.rs): Inline message box: a title, an optional description, an optional trailing element and a close button. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/alert.rs
+- [autocomplete](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/autocomplete.rs): Autocomplete / combobox (Entity: embeds an `Input` and owns the popup state). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/autocomplete.rs
+- [avatar](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/avatar.rs): Avatar (initials or image) and overlapping avatar group. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/avatar.rs
+- [badge](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/badge.rs): Small non-interactive label pill. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/badge.rs
+- [breadcrumbs](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/breadcrumbs.rs): Breadcrumbs with light, solid and bordered variants; collapses past a max item count. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/breadcrumbs.rs
+- [button](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/button.rs): Button with solid, bordered, flat and ghost variants, three colors, three sizes and an optional tooltip.
+- [card](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/card.rs): Card with header, body and footer slots; shadow or bordered. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/card.rs
+- [carousel](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/carousel.rs): Carousel with drag to snap, arrows, dots, loop, autoplay and several slides per view (Embla style). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/carousel.rs
+- [chart](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/chart.rs): Line, area and bar charts with hover tooltip and grow-in animation (Recharts style). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/chart.rs
+- [checkbox](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/checkbox.rs): Checkbox in default, primary and danger colors and three sizes. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/checkbox.rs
+- [chip](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/chip.rs): Interactive tag: a pill that can be selected, clicked or closed. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/chip.rs
+- [code_block](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/code_block.rs): Code block with Rust, TOML, JSON and shell highlighting, line numbers, highlighted lines and copy (Shiki style). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/code_block.rs
+- [color_picker](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/color_picker.rs): Colour picker in the style of react-colorful: saturation/value square, hue strip, hex field. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/color_picker.rs
+- [command](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/command.rs): Command palette (cmdk / Raycast style): a modal search box over grouped, fuzzy-filtered items. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/command.rs
+- [context_menu](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/context_menu.rs): Right-click context menu with submenus, checkbox items, shortcuts and keyboard navigation (Radix style). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/context_menu.rs
+- [data_grid](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/data_grid.rs): Virtualised data grid: sticky header, sorting, row selection, column resize. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/data_grid.rs
+- [date_picker](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/date_picker.rs): Calendar (stateless) and DatePicker (Entity with a popup calendar). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/date_picker.rs
+- [date_range](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/date_range.rs): RangeCalendar (stateless) and DateRangePicker (Entity with presets + 2-month popup). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/date_range.rs
+- [diff_view](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/diff_view.rs): Diff viewer, unified or split, with collapsed context and changed-span highlight (react-diff-viewer style). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/diff_view.rs
+- [divider](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/divider.rs): Divider: horizontal, vertical or labelled. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/divider.rs
+- [drawer](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/drawer.rs): Drawer that slides in from any edge, in sm, md, lg or full size. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/drawer.rs
+- [dropdown](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/dropdown.rs): Dropdown menu with shortcuts, danger items and separators. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/dropdown.rs
+- [dropzone](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/dropzone.rs): File dropzone (react-dropzone style): drop or pick files, filter, list, per-file progress. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/dropzone.rs
+- [heatmap](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/heatmap.rs): GitHub-style contribution heatmap (stateless; hover state lives in a keyed state). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/heatmap.rs
+- [input](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/input.rs): Single-line text input.  The editing core (IME, selection, clipboard, mouse) is adapted from GPUI's `examples/input.rs` (Apache-2.0, Zed Industries); Anvil adds the label, variants, sizes, description and error states.
+- [kanban](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/kanban.rs): Kanban board with native drag and drop between columns (dnd-kit style). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/kanban.rs
+- [kbd](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/kbd.rs): Keyboard key hint with platform-aware key names. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/kbd.rs
+- [link](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/link.rs): Link in three colors and sizes, with underline and external options. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/link.rs
+- [listbox](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/listbox.rs): Selectable list of rows (stateless, controlled). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/listbox.rs
+- [markdown](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/markdown.rs): Markdown viewer: headings, lists, task lists, tables, quotes, links and highlighted code (react-markdown style). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/markdown.rs
+- [menubar](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/menubar.rs): Desktop-style menu bar (File / Edit / View) with dropdowns, built on `context_menu::MenuItem`. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/menubar.rs
+- [modal](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/modal.rs): Modal dialog with title, body and footer, in three sizes. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/modal.rs
+- [multi_select](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/multi_select.rs): Multi-select / tag input (Entity: chips + embedded `Input` + autocomplete-style popup). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/multi_select.rs
+- [otp_input](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/otp_input.rs): One-time-code input (shadcn InputOTP style). Entity; handles keys itself. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/otp_input.rs
+- [pagination](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/pagination.rs): Pagination with flat, bordered and light variants, siblings and boundaries. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/pagination.rs
+- [popover](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/popover.rs): Click-to-open floating panel (Entity: owns its open/closed state). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/popover.rs
+- [progress](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/progress.rs): Progress bar in three colors and sizes, with optional label and value. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/progress.rs
+- [radio](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/radio.rs): Radio group, vertical or horizontal, in three colors and sizes. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/radio.rs
+- [resizable](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/resizable.rs): Resizable panel groups with nesting, min and max sizes and double-click reset (react-resizable-panels style). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/resizable.rs
+- [scheduler](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/scheduler.rs): Scheduler: week-view time-grid calendar (react-big-calendar / FullCalendar timeGrid style). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/scheduler.rs
+- [select](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/select.rs): Dropdown picker (Entity: owns its open/closed state). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/select.rs
+- [sidebar](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/sidebar.rs): App sidebar (shadcn/ui style): header, labelled groups, nested items, icon rail, footer. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/sidebar.rs
+- [skeleton](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/skeleton.rs): Skeleton loading placeholder with pulse, swapped for content once loaded. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/skeleton.rs
+- [slider](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/slider.rs): Slider with min, max and step, in three colors and sizes. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/slider.rs
+- [sonner](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/sonner.rs): Stacked toast notifications that spread on hover, with actions and loading-to-success (Sonner style). Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/sonner.rs
+- [sortable](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/sortable.rs): Sortable list: drag a grip handle (or alt-up/alt-down) to reorder rows, dnd-kit style. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/sortable.rs
+- [spinner](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/spinner.rs): Loading spinner in three colors and sizes. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/spinner.rs
+- [stepper](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/stepper.rs): Stepper / wizard (Mantine style). Entity; the host renders the active step's content. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/stepper.rs
+- [switch](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/switch.rs): Toggle switch in three colors and sizes. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/switch.rs
+- [table](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/table.rs): Stateless data table for small datasets. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/table.rs
+- [tabs](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/tabs.rs): Tabs with solid, bordered, light and underlined variants, three sizes and full width. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tabs.rs
+- [textarea](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/textarea.rs): Multi-line text input.  The editing core (IME, selection, clipboard, mouse) is adapted from GPUI's `examples/input.rs` (Apache-2.0, Zed Industries), like `input.rs`; this version stacks one shaped line per `\n`-separated line. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/textarea.rs
+- [theme](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/theme.rs): Theme colors used by every component; install with `cx.set_global(Theme::dark())`.
+- [toast](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/toast.rs): Simple toasts (default, primary, danger) with auto-dismiss. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/toast.rs
+- [tooltip](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/tooltip.rs): Tooltip in default, primary and danger colors. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tooltip.rs
+- [tree](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/src/tree.rs): Tree view (react-arborist / VS Code explorer style), virtualised with `uniform_list`. Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tree.rs
+
+## Optional
+
+- [Full API reference](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/llms-full.txt): every public type and method, one section per component
+- [README](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/README.md)
+- [Demo app](https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/demo.rs): all components together

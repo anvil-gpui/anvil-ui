@@ -1,3 +1,5 @@
+//! Pagination with flat, bordered and light variants, siblings and boundaries.
+
 use std::rc::Rc;
 
 use gpui::{

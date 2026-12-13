@@ -3,6 +3,7 @@
 What shipped, newest first. Commit hashes are in this repo unless marked _site_.
 
 ## 2026-12-14
+- AI agent support: `llms.txt`, `llms-full.txt`, `anvil-ui-mcp` server, generator script; `//!` docs on every module; site serves both files.
 - `e9e9024` Flagship batch 5: Sidebar, Menubar, File dropzone, Stepper, Sortable list (56 total).
   Menubar shares `level`/`item_mut`/`BoundsMap` with Context menu. Sortable's drop math is a tested `drop_target` fn.
 - Clippy installed and run for the first time; new files are clean.

@@ -1,3 +1,5 @@
+//! Slider with min, max and step, in three colors and sizes.
+
 use gpui::{
     Bounds, Context, EventEmitter, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Point, SharedString, Window, canvas, div, prelude::*, px, relative, white,

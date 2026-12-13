@@ -1,3 +1,5 @@
+//! Theme colors used by every component; install with `cx.set_global(Theme::dark())`.
+
 use gpui::{App, Global, Hsla, rgb};
 
 /// Colors used by every Anvil component. Install with [`Theme::light`] / [`Theme::dark`]

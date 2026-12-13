@@ -1,3 +1,5 @@
+//! Breadcrumbs with light, solid and bordered variants; collapses past a max item count.
+
 use std::rc::Rc;
 
 use gpui::{

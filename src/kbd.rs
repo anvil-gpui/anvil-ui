@@ -1,3 +1,5 @@
+//! Keyboard key hint with platform-aware key names.
+
 use gpui::{
     App, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, px,
 };

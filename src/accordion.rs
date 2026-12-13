@@ -1,3 +1,5 @@
+//! Accordion with light, shadow, bordered and splitted variants.
+
 use std::rc::Rc;
 
 use gpui::{

@@ -1,3 +1,5 @@
+//! Diff viewer, unified or split, with collapsed context and changed-span highlight (react-diff-viewer style).
+
 #[cfg(target_os = "windows")]
 const MONO: &str = "Cascadia Code";
 #[cfg(target_os = "macos")]

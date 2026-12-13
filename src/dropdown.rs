@@ -1,3 +1,5 @@
+//! Dropdown menu with shortcuts, danger items and separators.
+
 use std::rc::Rc;
 
 use gpui::{

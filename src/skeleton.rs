@@ -1,3 +1,5 @@
+//! Skeleton loading placeholder with pulse, swapped for content once loaded.
+
 use std::time::Duration;
 
 use gpui::{

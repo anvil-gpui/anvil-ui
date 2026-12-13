@@ -1,3 +1,5 @@
+//! Link in three colors and sizes, with underline and external options.
+
 use anvil_ui::Theme;
 use gpui::{
     App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled,

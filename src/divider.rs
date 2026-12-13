@@ -1,3 +1,5 @@
+//! Divider: horizontal, vertical or labelled.
+
 use gpui::{
     App, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, px,
 };

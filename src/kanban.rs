@@ -1,3 +1,5 @@
+//! Kanban board with native drag and drop between columns (dnd-kit style).
+
 use gpui::{
     Context, EventEmitter, IntoElement, ParentElement, Render, SharedString, Styled, Window,
     div, prelude::*, px,

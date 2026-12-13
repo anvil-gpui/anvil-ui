@@ -1,3 +1,5 @@
+//! Progress bar in three colors and sizes, with optional label and value.
+
 use gpui::{
     App, Hsla, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, px,
     relative,

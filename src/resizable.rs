@@ -1,3 +1,5 @@
+//! Resizable panel groups with nesting, min and max sizes and double-click reset (react-resizable-panels style).
+
 use std::rc::Rc;
 
 use gpui::{

@@ -1,3 +1,5 @@
+//! Button with solid, bordered, flat and ghost variants, three colors, three sizes and an optional tooltip.
+
 use gpui::{
     AnyView, App, ClickEvent, ElementId, Hsla, IntoElement, ParentElement, RenderOnce, SharedString,
     Styled, Window, div, prelude::*, transparent_black,

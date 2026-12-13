@@ -1,3 +1,5 @@
+//! Toggle switch in three colors and sizes.
+
 use gpui::{
     App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div,
     prelude::*, px, rgb,

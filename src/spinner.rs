@@ -1,3 +1,5 @@
+//! Loading spinner in three colors and sizes.
+
 use std::{f32::consts::TAU, time::Duration};
 
 use gpui::{

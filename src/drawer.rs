@@ -1,3 +1,5 @@
+//! Drawer that slides in from any edge, in sm, md, lg or full size.
+
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ElementId, IntoElement, MouseButton, ParentElement,
     RenderOnce, SharedString, Styled, Window, anchored, black, deferred, div, ease_out_quint,

@@ -1,3 +1,5 @@
+//! Markdown viewer: headings, lists, task lists, tables, quotes, links and highlighted code (react-markdown style).
+
 #[cfg(target_os = "windows")]
 const MONO: &str = "Cascadia Code";
 #[cfg(target_os = "macos")]

@@ -76,13 +76,13 @@ impl Focusable for Sortable {
     }
 }
 
-/// Move `v[from]` so it ends up at index `to` (its final position). Out-of-range is a no-op.
 /// Final index of an item dragged from `from` and dropped before/after row `row`.
 pub fn drop_target(from: usize, row: usize, after: bool) -> usize {
     let slot = row + after as usize;
     if from < slot { slot - 1 } else { slot }
 }
 
+/// Move `v[from]` so it ends up at index `to` (its final position). Out-of-range is a no-op.
 pub fn move_item<T>(v: &mut Vec<T>, from: usize, to: usize) {
     if from >= v.len() || to >= v.len() || from == to {
         return;

@@ -1,3 +1,5 @@
+//! Line, area and bar charts with hover tooltip and grow-in animation (Recharts style).
+
 use std::{rc::Rc, time::Duration};
 
 use gpui::{

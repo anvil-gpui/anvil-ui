@@ -1,3 +1,5 @@
+//! Stacked toast notifications that spread on hover, with actions and loading-to-success (Sonner style).
+
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 

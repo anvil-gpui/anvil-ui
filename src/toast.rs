@@ -1,3 +1,5 @@
+//! Simple toasts (default, primary, danger) with auto-dismiss.
+
 use std::time::Duration;
 
 use gpui::{

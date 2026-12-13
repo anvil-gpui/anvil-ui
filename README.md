@@ -106,6 +106,27 @@ Each component has its own example, named after its file in `src/`: `cargo run -
 
 Design inspired by HeroUI (MIT). Not affiliated with HeroUI.
 
+## Use with AI agents
+
+Coding agents can learn the whole API without reading the source:
+
+- [`llms.txt`](llms.txt): an index of every component, following the [llms.txt](https://llmstxt.org) convention. It is also served at https://anvil-gpui.github.io/anvil-ui-site/llms.txt.
+- [`llms-full.txt`](llms-full.txt): every public type, builder method and event, one section per component.
+- An MCP server, `anvil-ui-mcp`, with two tools: `list_components` and `get_component`. The second returns a component's API and its complete example. The docs are compiled in, so it works offline and matches the version you built.
+
+```sh
+cargo install --git https://github.com/anvil-gpui/anvil-ui anvil-ui-mcp
+claude mcp add anvil-ui -- anvil-ui-mcp            # Claude Code
+```
+
+For Cursor, Claude Desktop and other clients, add it to the MCP config:
+
+```json
+{ "mcpServers": { "anvil-ui": { "command": "anvil-ui-mcp" } } }
+```
+
+After changing components, regenerate all three outputs with `python scripts/gen_llms.py`.
+
 ## License
 
 Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT) at your option.

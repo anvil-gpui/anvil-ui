@@ -1,3 +1,5 @@
+//! Modal dialog with title, body and footer, in three sizes.
+
 use gpui::{
     AnyElement, App, ElementId, IntoElement, MouseButton, ParentElement, RenderOnce, SharedString,
     Styled, Window, anchored, black, deferred, div, point, prelude::*, px,

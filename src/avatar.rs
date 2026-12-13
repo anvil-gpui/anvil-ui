@@ -1,3 +1,5 @@
+//! Avatar (initials or image) and overlapping avatar group.
+
 use gpui::{
     AnyElement, App, FontWeight, Hsla, IntoElement, ObjectFit, ParentElement, RenderOnce,
     SharedString, Styled, Window, div, img, prelude::*, px,

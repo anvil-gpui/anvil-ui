@@ -1,3 +1,5 @@
+//! Tooltip in default, primary and danger colors.
+
 use gpui::{
     AnyView, App, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div,
     prelude::*,

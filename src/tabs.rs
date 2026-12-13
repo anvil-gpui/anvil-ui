@@ -1,3 +1,5 @@
+//! Tabs with solid, bordered, light and underlined variants, three sizes and full width.
+
 use std::rc::Rc;
 
 use gpui::{

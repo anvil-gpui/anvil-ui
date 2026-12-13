@@ -1,3 +1,5 @@
+//! Right-click context menu with submenus, checkbox items, shortcuts and keyboard navigation (Radix style).
+
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use gpui::{

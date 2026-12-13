@@ -1,3 +1,5 @@
+//! Code block with Rust, TOML, JSON and shell highlighting, line numbers, highlighted lines and copy (Shiki style).
+
 #[cfg(target_os = "windows")]
 const MONO: &str = "Cascadia Code";
 #[cfg(target_os = "macos")]

@@ -1,3 +1,5 @@
+//! Radio group, vertical or horizontal, in three colors and sizes.
+
 use std::rc::Rc;
 
 use gpui::{

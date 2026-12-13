@@ -1,0 +1,2104 @@
+# Anvil UI
+
+> Themed, typed UI components for GPUI (the Rust UI framework behind Zed), version 0.1, 56 components. Builder APIs, HeroUI-inspired design, light and dark themes.
+
+Key facts for writing code with Anvil UI:
+- Call `anvil_ui::init(cx)` once at startup (key bindings) and install a theme: `cx.set_global(Theme::dark())`.
+- Two kinds of component. Elements (Button, Badge, Card, ...) are built inline each render. Entities (Input, Select, DataGrid, ...) are created once with `cx.new(...)`, stored in your view, and report changes through `cx.subscribe(&entity, |this, _, event, cx| ...)`.
+- Every component has a runnable example: `cargo run --example <name>`.
+- Built on gpui 0.3 from crates.io; app startup uses the `gpui_platform` crate.
+
+```toml
+[dependencies]
+anvil-ui = { git = "https://github.com/anvil-gpui/anvil-ui" }
+```
+
+```rust
+use anvil_ui::{Button, Input, Theme, button::{Color, Variant}};
+
+anvil_ui::init(cx); // key bindings for Input, Textarea, Command, Autocomplete, Tree, Context menu, Multi-select, OTP input, Menubar and Sortable list
+cx.set_global(Theme::dark());
+
+Button::new("save", "Save")
+    .color(Color::Primary)
+    .variant(Variant::Solid)
+    .on_click(|_, _, _| println!("saved"));
+
+// Input is an entity: keep it in your view, read it with `.read(cx).text()`
+let email = cx.new(|cx| Input::new(cx).label("Email").placeholder("you@example.com"));
+```
+
+## accordion
+
+Accordion with light, shadow, bordered and splitted variants.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Variant {
+    #[default]
+    Light,
+    Shadow,
+    Bordered,
+    Splitted,
+}
+pub struct Accordion { /* private */ }
+impl Accordion:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn item(mut self, title: impl Into<SharedString>, content: impl IntoElement) -> Self;
+    pub fn item_with_subtitle(
+        mut self,
+        title: impl Into<SharedString>,
+        subtitle: impl Into<SharedString>,
+        content: impl IntoElement,
+    ) -> Self;
+    /// Indices of the open items.
+    pub fn expanded(mut self, expanded: impl IntoIterator<Item = usize>) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    /// Called with the index of the clicked item; the caller decides single vs multiple open.
+    pub fn on_toggle(mut self, f: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/accordion.rs
+
+## alert
+
+Inline message box: a title, an optional description, an optional trailing element and a close button.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Variant {
+    #[default]
+    Flat,
+    Solid,
+    Bordered,
+    Faded,
+}
+pub enum Color {
+    #[default]
+    Default,
+    Primary,
+    Danger,
+}
+/// Stateless: the parent decides whether to render it and what `on_close` does.
+pub struct Alert { /* private */ }
+impl Alert:
+    pub fn new(title: impl Into<SharedString>) -> Self;
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn icon(mut self, icon: bool) -> Self;
+    /// Trailing element, e.g. a `Button`.
+    pub fn end(mut self, end: impl IntoElement) -> Self;
+    /// Id of the close button. Only needed when several closable alerts share a view.
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self;
+    /// Shows a small "×" at the top-right; called on click.
+    pub fn on_close(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/alert.rs
+
+## autocomplete
+
+Autocomplete / combobox (Entity: embeds an `Input` and owns the popup state).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds up/down/enter/escape. Call once at startup, after `anvil_ui::init`.
+pub fn bind_keys(cx: &mut App);
+/// Case-insensitive substring matches as `(item index, byte range of the match)`, prefix matches first.
+/// An empty query matches everything with an empty range.
+pub fn matches<S: AsRef<str>>(query: &str, items: &[S]) -> Vec<(usize, Range<usize>)>;
+/// Emitted with the picked (or custom) text.
+pub enum AutocompleteEvent {
+    Change(SharedString),
+}
+pub struct Autocomplete { /* private */ }
+impl Autocomplete:
+    /// Create inside `cx.new(|cx| Autocomplete::new(cx).items(["A", "B"]))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self;
+    pub fn items(mut self, items: impl IntoIterator<Item = impl Into<SharedString>>) -> Self;
+    /// Enter on a non-matching query accepts the typed text.
+    pub fn allow_custom(mut self, allow: bool) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    pub fn value(&self) -> Option<SharedString>;
+    /// Set programmatically; does not emit `Change`.
+    pub fn set_value(&mut self, value: Option<SharedString>, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/autocomplete.rs
+
+## avatar
+
+Avatar (initials or image) and overlapping avatar group.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Color {
+    #[default]
+    Default,
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub struct Avatar { /* private */ }
+impl Avatar:
+    pub fn new(name: impl Into<SharedString>) -> Self;
+    /// Image path or URL, drawn over the initials.
+    pub fn src(mut self, src: impl Into<SharedString>) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn bordered(mut self, bordered: bool) -> Self;
+/// Avatars in a row, each overlapping the previous by 8px.
+pub struct AvatarGroup { /* private */ }
+impl AvatarGroup:
+    pub fn new() -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/avatar.rs
+
+## badge
+
+Small non-interactive label pill.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Variant {
+    #[default]
+    Solid,
+    Flat,
+    Bordered,
+    Dot,
+}
+pub enum Color {
+    #[default]
+    Default,
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub struct Badge { /* private */ }
+impl Badge:
+    pub fn new(label: impl Into<SharedString>) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/badge.rs
+
+## breadcrumbs
+
+Breadcrumbs with light, solid and bordered variants; collapses past a max item count.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Variant {
+    #[default]
+    Light,
+    Solid,
+    Bordered,
+}
+pub enum Color {
+    #[default]
+    Default,
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub struct Breadcrumbs { /* private */ }
+impl Breadcrumbs:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    /// Appends a crumb. The last one is the current page.
+    pub fn item(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn separator(mut self, separator: impl Into<SharedString>) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    /// Colour of the current (last) item.
+    pub fn color(mut self, color: Color) -> Self;
+    /// Shows at most `max` crumbs: the first one, an "…", then the last `max - 1`.
+    pub fn max_items(mut self, max: usize) -> Self;
+    /// Called with the clicked item's index. Not called for the current (last) item.
+    pub fn on_click(mut self, f: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/breadcrumbs.rs
+
+## button
+
+Button with solid, bordered, flat and ghost variants, three colors, three sizes and an optional tooltip.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Variant {
+    #[default]
+    Solid,
+    Bordered,
+    Flat,
+    Ghost,
+}
+pub enum Color {
+    #[default]
+    Default,
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub struct Button { /* private */ }
+impl Button:
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    /// Show a tooltip on hover, e.g. `.tooltip(anvil_ui::tooltip::tooltip("Save"))`.
+    pub fn tooltip(mut self, f: impl Fn(&mut Window, &mut App) -> AnyView + 'static) -> Self;
+    pub fn on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self;
+```
+
+No standalone example: see the setup snippet at the top and examples/demo.rs (Basics tab).
+
+## card
+
+Card with header, body and footer slots; shadow or bordered.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+/// A raised container with an optional header, body and footer.
+pub struct Card { /* private */ }
+impl Card:
+    pub fn new() -> Self;
+    pub fn header(mut self, header: impl IntoElement) -> Self;
+    pub fn footer(mut self, footer: impl IntoElement) -> Self;
+    pub fn shadow(mut self, shadow: bool) -> Self;
+    pub fn bordered(mut self, bordered: bool) -> Self;
+    pub fn width(mut self, width: Pixels) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/card.rs
+
+## carousel
+
+Carousel with drag to snap, arrows, dots, loop, autoplay and several slides per view (Embla style).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Emitted whenever the current slide index changes.
+pub enum CarouselEvent {
+    Change(usize),
+}
+/// Largest index so the last slide ends flush with the viewport (no empty space at the end).
+pub fn max_index(count: usize, spv: f32) -> usize;
+/// Furthest track position in slides; the last index stops here so no empty space shows.
+pub fn end_pos(count: usize, spv: f32) -> f32;
+/// Index to settle on after dragging the track to `offset_px` (<= 0 means scrolled forward).
+/// A drag past 15% of a slide moves one slide; a long fling lands on the nearest slide.
+pub fn snap_index(offset_px: f32, slide_w: f32, gap: f32, count: usize, spv: f32, current: usize) -> usize;
+pub struct Carousel { /* private */ }
+impl Carousel:
+    /// Create inside `cx.new(|cx| Carousel::new(cx).slide(..).slides_per_view(2.5))`.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    pub fn slide(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self;
+    pub fn slides_per_view(mut self, spv: f32) -> Self;
+    pub fn gap(mut self, gap: Pixels) -> Self;
+    pub fn loop_(mut self, looping: bool) -> Self;
+    pub fn autoplay(mut self, every: Option<Duration>) -> Self;
+    pub fn height(mut self, height: Pixels) -> Self;
+    pub fn index(&self) -> usize;
+    pub fn next(&mut self, cx: &mut Context<Self>);
+    pub fn prev(&mut self, cx: &mut Context<Self>);
+    pub fn go_to(&mut self, i: usize, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/carousel.rs
+
+## chart
+
+Line, area and bar charts with hover tooltip and grow-in animation (Recharts style).
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+/// "Nice" axis ticks (steps of 1/2/5 x 10^n) covering `min..=max`, roughly `count` intervals.
+pub fn nice_ticks(min: f32, max: f32, count: usize) -> Vec<f32>;
+/// Linear map of `v` from `domain` to `range`.
+pub fn scale(v: f32, domain: (f32, f32), range: (f32, f32)) -> f32;
+impl Chart:
+        pub struct $name(Chart);
+            pub fn new(id: impl Into<ElementId>) -> Self;
+            /// x labels + values of the first series.
+            pub fn data(mut self, data: Vec<(SharedString, f32)>) -> Self;
+            /// Adds a series (values align with the x labels). First series without a colour uses `theme.primary`.
+            pub fn series(mut self, name: impl Into<SharedString>, values: Vec<f32>, color: Hsla) -> Self;
+            pub fn labels(mut self, labels: Vec<SharedString>) -> Self;
+            pub fn height(mut self, h: Pixels) -> Self;
+            pub fn y_ticks(mut self, n: usize) -> Self;
+            pub fn grid(mut self, grid: bool) -> Self;
+            pub fn show_dots(mut self, dots: bool) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/chart.rs
+
+## checkbox
+
+Checkbox in default, primary and danger colors and three sizes.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Color {
+    Default,
+    #[default]
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub struct Checkbox { /* private */ }
+impl Checkbox:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn checked(mut self, checked: bool) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    /// Called with the NEW checked value.
+    pub fn on_change(mut self, f: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/checkbox.rs
+
+## chip
+
+Interactive tag: a pill that can be selected, clicked or closed.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Variant {
+    #[default]
+    Solid,
+    Flat,
+    Bordered,
+    Dot,
+}
+pub enum Color {
+    #[default]
+    Default,
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+/// Stateless interactive tag. Keep the selected/checked state in your view.
+pub struct Chip { /* private */ }
+impl Chip:
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    /// Leading element, e.g. an avatar or a glyph.
+    pub fn start(mut self, el: impl IntoElement) -> Self;
+    /// Selected Flat/Bordered chips render as Solid.
+    pub fn selected(mut self, selected: bool) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    pub fn on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self;
+    /// Shows a small "×" at the end; clicking it calls `f` and does not trigger `on_click`.
+    pub fn on_close(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/chip.rs
+
+## code_block
+
+Code block with Rust, TOML, JSON and shell highlighting, line numbers, highlighted lines and copy (Shiki style).
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Lang {
+    #[default]
+    Plain,
+    Rust,
+    Toml,
+    Json,
+    Shell,
+}
+pub enum TokenKind {
+    Keyword,
+    Type,
+    String,
+    Number,
+    Comment,
+    Function,
+    Macro,
+    Punct,
+    Plain,
+    Attribute,
+    Lifetime,
+}
+/// Tokenizes ONE line into contiguous ranges covering the whole line.
+pub fn tokenize(lang: Lang, line: &str) -> Vec<(TokenKind, Range<usize>)>;
+/// Always-dark syntax highlighted block with a copy button. Stateless; the
+/// "Copied" flag lives in window keyed state under `id`.
+pub struct CodeBlock { /* private */ }
+impl CodeBlock:
+    pub fn new(id: impl Into<ElementId>, code: impl Into<SharedString>) -> Self;
+    pub fn language(mut self, lang: Lang) -> Self;
+    pub fn filename(mut self, name: impl Into<SharedString>) -> Self;
+    pub fn line_numbers(mut self, on: bool) -> Self;
+    /// 1-based line numbers to highlight.
+    pub fn highlight_lines(mut self, lines: impl IntoIterator<Item = usize>) -> Self;
+    pub fn max_height(mut self, h: Pixels) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/code_block.rs
+
+## color_picker
+
+Colour picker in the style of react-colorful: saturation/value square, hue strip, hex field.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Emitted whenever the colour changes.
+pub enum ColorPickerEvent {
+    Change(Hsla),
+}
+/// HSV (all 0..1) to gpui's HSL.
+pub fn hsv_to_hsla(h: f32, s: f32, v: f32) -> Hsla;
+/// Inverse of `hsv_to_hsla` (alpha ignored).
+pub fn hsla_to_hsv(c: Hsla) -> (f32, f32, f32);
+/// "#rrggbb".
+pub fn to_hex(c: Hsla) -> String;
+/// Accepts "#rgb", "rgb", "#rrggbb", "rrggbb".
+pub fn parse_hex(s: &str) -> Option<Hsla>;
+pub struct ColorPicker { /* private */ }
+impl ColorPicker:
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Initial colour (builder). The getter is `get()` since `value` is taken.
+    pub fn value(mut self, c: Hsla) -> Self;
+    pub fn swatches(mut self, swatches: impl IntoIterator<Item = Hsla>) -> Self;
+    pub fn get_value(&self) -> Hsla;
+    pub fn set_value(&mut self, c: Hsla, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/color_picker.rs
+
+## command
+
+Command palette (cmdk / Raycast style): a modal search box over grouped, fuzzy-filtered items.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds up / down / enter / escape inside the palette. Call once at startup.
+pub fn bind_keys(cx: &mut App);
+/// Fuzzy subsequence match, case-insensitive. `None` = no match; higher = better.
+/// Consecutive chars and word starts score extra; a match at index 0 gets a prefix bonus.
+pub fn score(query: &str, text: &str) -> Option<u32>;
+pub struct CommandItem { /* private */ }
+impl CommandItem:
+    pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self;
+    /// Space-separated key names shown as a `Kbd` chip, e.g. `"ctrl p"`.
+    pub fn shortcut(mut self, keys: &'static str) -> Self;
+    pub fn keywords(mut self, k: impl IntoIterator<Item = impl Into<SharedString>>) -> Self;
+pub enum CommandEvent {
+    /// The id of the chosen item.
+    Select(SharedString),
+}
+pub struct Command { /* private */ }
+impl Command:
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn placeholder(mut self, p: impl Into<SharedString>) -> Self;
+    pub fn group(mut self, title: impl Into<SharedString>, items: Vec<CommandItem>) -> Self;
+    pub fn is_open(&self) -> bool;
+    /// Opens with a fresh, focused search box.
+    pub fn open(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    pub fn close(&mut self, cx: &mut Context<Self>);
+    pub fn toggle(&mut self, window: &mut Window, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/command.rs
+
+## context_menu
+
+Right-click context menu with submenus, checkbox items, shortcuts and keyboard navigation (Radix style).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds the menu keys. Call once at startup.
+pub fn bind_keys(cx: &mut App);
+pub enum MenuItem {
+    Action { id: SharedString, label: SharedString, shortcut: Option<&'static str>, danger: bool, disabled: bool },
+    Checkbox { id: SharedString, label: SharedString, checked: bool },
+    Separator,
+    Label(SharedString),
+    Submenu { label: SharedString, items: Vec<MenuItem> },
+}
+impl MenuItem:
+    pub fn action(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self;
+    pub fn checkbox(id: impl Into<SharedString>, label: impl Into<SharedString>, checked: bool) -> Self;
+    pub fn submenu(label: impl Into<SharedString>, items: Vec<MenuItem>) -> Self;
+    pub fn separator() -> Self;
+    pub fn label(text: impl Into<SharedString>) -> Self;
+    /// The builders below only affect `Action` items.
+    pub fn shortcut(mut self, s: &'static str) -> Self;
+    pub fn danger(mut self) -> Self;
+    pub fn disabled(mut self) -> Self;
+/// Next highlightable row from `from` in direction `dir` (+1 / -1), wrapping around. Skips separators, labels and disabled rows.
+pub fn next_enabled(items: &[MenuItem], from: Option<usize>, dir: i32) -> Option<usize>;
+pub enum ContextMenuEvent {
+    Action(SharedString),
+    Toggle(SharedString, bool),
+}
+/// Right-click menu. Entity: owns the items, open position and highlight.
+pub struct ContextMenu { /* private */ }
+impl ContextMenu:
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    pub fn items(mut self, items: Vec<MenuItem>) -> Self;
+    pub fn set_items(&mut self, items: Vec<MenuItem>, cx: &mut Context<Self>);
+    /// The region that opens the menu on right-click.
+    pub fn area(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/context_menu.rs
+
+## data_grid
+
+Virtualised data grid: sticky header, sorting, row selection, column resize.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub struct Column { /* private */ }
+impl Column:
+    pub fn new(key: &'static str, title: impl Into<SharedString>) -> Self;
+    pub fn width(mut self, w: Pixels) -> Self;
+    pub fn sortable(mut self, s: bool) -> Self;
+    pub fn align_right(mut self, r: bool) -> Self;
+/// Emitted when the selection changes (original row indices, ascending).
+pub enum DataGridEvent {
+    SelectionChange(Vec<usize>),
+}
+/// Row indices of `rows` ordered by column `col`. Numeric if both cells parse as f64,
+/// else case-insensitive text. Stable; `desc` reverses the comparison.
+pub fn sort_indices(rows: &[Vec<SharedString>], col: usize, desc: bool) -> Vec<usize>;
+pub struct DataGrid { /* private */ }
+impl DataGrid:
+    /// Create inside `cx.new(|cx| DataGrid::new(cx).column(..).rows(..))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn column(mut self, c: Column) -> Self;
+    pub fn rows(mut self, rows: Vec<Vec<SharedString>>) -> Self;
+    pub fn row_height(mut self, h: Pixels) -> Self;
+    pub fn striped(mut self, s: bool) -> Self;
+    /// Selected rows as original indices, ascending.
+    pub fn selected_rows(&self) -> Vec<usize>;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/data_grid.rs
+
+## date_picker
+
+Calendar (stateless) and DatePicker (Entity with a popup calendar).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Minimal proleptic-Gregorian date (no date crates).
+pub struct Date {
+    pub year: i32,
+    pub month: u8,
+    pub day: u8,
+}
+impl Date:
+    /// Today's date in UTC, from the system clock (no time-zone handling).
+    pub fn today() -> Self;
+    pub fn new(year: i32, month: u8, day: u8) -> Self;
+    pub fn days_in_month(year: i32, month: u8) -> u8;
+    /// 0 = Sunday (Sakamoto's algorithm).
+    pub fn weekday(&self) -> u8;
+/// Stateless month grid; the parent owns the shown month and the selection.
+pub struct Calendar { /* private */ }
+impl Calendar:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn month(mut self, year: i32, month: u8) -> Self;
+    pub fn selected(mut self, selected: Option<Date>) -> Self;
+    pub fn today(mut self, today: Option<Date>) -> Self;
+    /// Adds the popup shadow (used by `DatePicker`).
+    pub fn popup(mut self, popup: bool) -> Self;
+    pub fn on_select(mut self, f: impl Fn(&Date, &mut Window, &mut App) + 'static) -> Self;
+    pub fn on_month_change(mut self, f: impl Fn(&(i32, u8), &mut Window, &mut App) + 'static) -> Self;
+pub enum Variant {
+    #[default]
+    Flat,
+    Bordered,
+    Faded,
+}
+/// Emitted when the user picks a day.
+pub enum DatePickerEvent {
+    Change(Date),
+}
+pub struct DatePicker { /* private */ }
+impl DatePicker:
+    /// Create inside `cx.new(|cx| DatePicker::new(cx).label("Start"))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn placeholder(mut self, p: impl Into<SharedString>) -> Self;
+    /// Builder: initial date (also moves the shown month to it).
+    pub fn selected(mut self, value: Option<Date>) -> Self;
+    /// Builder: highlight ring (the crate has no clock, the caller supplies today).
+    pub fn today(mut self, today: Option<Date>) -> Self;
+    pub fn variant(mut self, v: Variant) -> Self;
+    pub fn disabled(mut self, d: bool) -> Self;
+    /// Getter (the builder is `selected`).
+    pub fn date(&self) -> Option<Date>;
+    /// Set programmatically; does not emit `Change`.
+    pub fn set_value(&mut self, value: Option<Date>, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/date_picker.rs
+
+## date_range
+
+RangeCalendar (stateless) and DateRangePicker (Entity with presets + 2-month popup).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub type Range = Option<(Date, Option<Date>)>;
+pub fn add_days(d: Date, n: i32) -> Date;
+/// Inclusive on both ends.
+pub fn in_range(d: Date, start: Date, end: Date) -> bool;
+/// Click logic: no/complete range starts fresh; a start-only range completes, or restarts if clicked earlier.
+pub fn select(range: Range, clicked: Date) -> Range;
+/// Stateless range grid; the parent owns the shown month, range and hover.
+pub struct RangeCalendar { /* private */ }
+impl RangeCalendar:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn month(mut self, year: i32, month: u8) -> Self;
+    /// 1 or 2 months side by side.
+    pub fn months(mut self, n: u8) -> Self;
+    pub fn range(mut self, range: Range) -> Self;
+    pub fn hover(mut self, hover: Option<Date>) -> Self;
+    pub fn today(mut self, today: Option<Date>) -> Self;
+    pub fn on_select(mut self, f: impl Fn(&Date, &mut Window, &mut App) + 'static) -> Self;
+    pub fn on_hover(mut self, f: impl Fn(&Option<Date>, &mut Window, &mut App) + 'static) -> Self;
+    pub fn on_month_change(mut self, f: impl Fn(&(i32, u8), &mut Window, &mut App) + 'static) -> Self;
+/// Emitted when the user applies a range.
+pub enum DateRangeEvent {
+    Change(Date, Date),
+}
+pub struct DateRangePicker { /* private */ }
+impl DateRangePicker:
+    /// Create inside `cx.new(|cx| DateRangePicker::new(cx).label("Dates"))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn placeholder(mut self, p: impl Into<SharedString>) -> Self;
+    pub fn range(&self) -> Option<(Date, Date)>;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/date_range.rs
+
+## diff_view
+
+Diff viewer, unified or split, with collapsed context and changed-span highlight (react-diff-viewer style).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub enum Kind {
+    Same,
+    Add,
+    Del,
+}
+pub struct DiffLine {
+    pub kind: Kind,
+    pub old_no: Option<usize>,
+    pub new_no: Option<usize>,
+    pub text: String,
+}
+/// A run of changed lines plus context. `hidden_before` is the collapsed range of
+/// unchanged lines between the previous hunk (or file start) and this one.
+pub struct Hunk {
+    pub range: Range<usize>,
+    pub hidden_before: Range<usize>,
+}
+/// Line diff via an O(n*m) LCS table.
+pub fn diff_lines(old: &str, new: &str) -> Vec<DiffLine>;
+/// Groups changes with `context` unchanged lines around them; overlapping groups merge.
+pub fn hunks(lines: &[DiffLine], context: usize) -> Vec<Hunk>;
+/// Side-by-side / unified diff viewer. Stateful entity (view mode + expanded regions).
+pub struct DiffView { /* private */ }
+impl DiffView:
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn old(mut self, text: impl Into<String>) -> Self;
+    pub fn new_text(mut self, text: impl Into<String>) -> Self;
+    pub fn language(mut self, lang: Lang) -> Self;
+    pub fn filename(mut self, name: impl Into<SharedString>) -> Self;
+    /// true = side by side, false = unified.
+    pub fn split(mut self, split: bool) -> Self;
+    pub fn context(mut self, n: usize) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/diff_view.rs
+
+## divider
+
+Divider: horizontal, vertical or labelled.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub struct Divider { /* private */ }
+impl Divider:
+    /// Same as [`Divider::horizontal`].
+    pub fn new() -> Self;
+    pub fn horizontal() -> Self;
+    pub fn vertical() -> Self;
+    /// Horizontal only: text centred in the line. Ignored when vertical.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/divider.rs
+
+## drawer
+
+Drawer that slides in from any edge, in sm, md, lg or full size.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Placement {
+    #[default]
+    Right,
+    Left,
+    Top,
+    Bottom,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+    Full,
+}
+/// Controlled overlay: render it only while the parent's `open` flag is true.
+pub struct Drawer { /* private */ }
+impl Drawer:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self;
+    pub fn footer(mut self, footer: impl IntoElement) -> Self;
+    pub fn placement(mut self, placement: Placement) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn on_close(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/drawer.rs
+
+## dropdown
+
+Dropdown menu with shortcuts, danger items and separators.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Button that opens a menu of actions. Entity because it owns the open state.
+pub struct Dropdown { /* private */ }
+impl Dropdown:
+    pub fn new(_cx: &mut Context<Self>, label: impl Into<SharedString>) -> Self;
+    pub fn trigger_variant(mut self, variant: Variant) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    pub fn item(self, label: impl Into<SharedString>, f: impl Fn(&mut Window, &mut App) + 'static) -> Self;
+    pub fn item_with_shortcut(
+        self,
+        label: impl Into<SharedString>,
+        shortcut: impl Into<SharedString>,
+        f: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self;
+    pub fn danger_item(self, label: impl Into<SharedString>, f: impl Fn(&mut Window, &mut App) + 'static) -> Self;
+    pub fn separator(mut self) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/dropdown.rs
+
+## dropzone
+
+File dropzone (react-dropzone style): drop or pick files, filter, list, per-file progress.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub enum DropzoneEvent {
+    Added(Vec<PathBuf>),
+    Removed(PathBuf),
+    Rejected(Vec<(PathBuf, String)>),
+}
+pub struct Dropzone { /* private */ }
+/// True when `accept` is empty or the path's extension (case-insensitive, no dot) is listed.
+pub fn ext_ok(path: &Path, accept: &[String]) -> bool;
+pub fn human_size(bytes: u64) -> String;
+impl Dropzone:
+    pub fn new() -> Self;
+    /// Accepted extensions without the dot, e.g. `["png", "jpg"]`. Empty = anything.
+    pub fn accept(mut self, exts: &[&str]) -> Self;
+    pub fn max_files(mut self, n: usize) -> Self;
+    pub fn files(&self) -> Vec<PathBuf>;
+    /// Shows a progress bar on the file (0.0..=1.0); host drives it, e.g. during upload.
+    pub fn set_progress(&mut self, path: &Path, value: f32, cx: &mut Context<Self>);
+    pub fn remove(&mut self, path: &Path, cx: &mut Context<Self>);
+    /// Validates and adds paths (also what drop and the picker call). Duplicates are ignored silently.
+    pub fn add_paths(&mut self, paths: &[PathBuf], cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/dropzone.rs
+
+## heatmap
+
+GitHub-style contribution heatmap (stateless; hover state lives in a keyed state).
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+/// Columns of weeks (Sun..Sat), the last containing `end`; days after `end` are `None`.
+pub fn grid(end: Date, weeks: usize) -> Vec<[Option<Date>; 7]>;
+/// 0 only for 0; otherwise 1..levels-1 by quantile of `max`.
+pub fn level(v: u32, max: u32, levels: u8) -> u8;
+pub struct Heatmap { /* private */ }
+impl Heatmap:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn end(mut self, end: Date) -> Self;
+    pub fn weeks(mut self, weeks: usize) -> Self;
+    /// Repeated dates are summed.
+    pub fn values(mut self, values: impl IntoIterator<Item = (Date, u32)>) -> Self;
+    pub fn levels(mut self, levels: u8) -> Self;
+    pub fn color(mut self, color: Hsla) -> Self;
+    pub fn cell(mut self, cell: Pixels) -> Self;
+    pub fn gap(mut self, gap: Pixels) -> Self;
+    pub fn on_click(mut self, f: impl Fn(&(Date, u32), &mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/heatmap.rs
+
+## input
+
+Single-line text input.  The editing core (IME, selection, clipboard, mouse) is adapted from GPUI's `examples/input.rs` (Apache-2.0, Zed Industries); Anvil adds the label, variants, sizes, description and error states.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds the editing keys. Call once at startup (`anvil_ui::init` does it).
+pub fn bind_keys(cx: &mut App);
+pub enum Variant {
+    #[default]
+    Flat,
+    Bordered,
+    Faded,
+    Underlined,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+/// Emitted whenever the text changes.
+pub enum InputEvent {
+    Change,
+}
+pub struct Input { /* private */ }
+impl Input:
+    /// Create inside `cx.new(|cx| Input::new(cx).label("Email"))`.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self;
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    pub fn default_value(mut self, text: impl Into<SharedString>) -> Self;
+    pub fn text(&self) -> &str;
+    pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>);
+    /// Show an error under the field and colour it danger; `None` clears it.
+    pub fn set_error(&mut self, error: Option<SharedString>, cx: &mut Context<Self>);
+```
+
+No standalone example: see the setup snippet at the top and examples/demo.rs (Basics tab).
+
+## kanban
+
+Kanban board with native drag and drop between columns (dnd-kit style).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub struct Card {
+    pub id: SharedString,
+    pub title: SharedString,
+    pub tag: Option<SharedString>,
+}
+impl Card:
+    pub fn new(id: impl Into<SharedString>, title: impl Into<SharedString>) -> Self;
+    pub fn tag(mut self, tag: impl Into<SharedString>) -> Self;
+pub struct KanbanColumn {
+    pub id: SharedString,
+    pub title: SharedString,
+    pub cards: Vec<Card>,
+}
+pub enum KanbanEvent {
+    Move { card: SharedString, to_column: usize, to_index: usize },
+}
+pub struct Kanban { /* private */ }
+/// Move a card; `to.1` is an index in the destination list before removal (insert-before
+/// semantics), so a same-column move to a later slot is shifted down by one.
+pub fn move_card(cols: &mut Vec<Vec<Card>>, from: (usize, usize), to: (usize, usize));
+impl Kanban:
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn column(mut self, id: impl Into<SharedString>, title: impl Into<SharedString>, cards: Vec<Card>) -> Self;
+    pub fn columns(&self) -> &[KanbanColumn];
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/kanban.rs
+
+## kbd
+
+Keyboard key hint with platform-aware key names.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+/// Keyboard shortcut display, e.g. `Kbd::new(["ctrl", "shift", "p"])`.
+pub struct Kbd { /* private */ }
+impl Kbd:
+    pub fn new(keys: impl IntoIterator<Item = impl Into<SharedString>>) -> Self;
+    /// The platform's primary shortcut modifier followed by `key`: "⌘" + key on macOS, "Ctrl" + key elsewhere.
+    pub fn secondary(key: impl Into<SharedString>) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/kbd.rs
+
+## link
+
+Link in three colors and sizes, with underline and external options.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Color {
+    Default,
+    #[default]
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub enum Underline {
+    None,
+    #[default]
+    Hover,
+    Always,
+}
+pub struct Link { /* private */ }
+impl Link:
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self;
+    /// Opens this URL in the default browser on click (runs before `on_click`).
+    pub fn href(mut self, href: impl Into<SharedString>) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn underline(mut self, underline: Underline) -> Self;
+    /// Appends " ↗" to the label to flag a link that leaves the app.
+    pub fn external(mut self, external: bool) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    pub fn on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/link.rs
+
+## listbox
+
+Selectable list of rows (stateless, controlled).
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Color {
+    #[default]
+    Default,
+    Primary,
+    Danger,
+}
+pub enum Variant {
+    #[default]
+    Flat,
+    Solid,
+    Bordered,
+    Light,
+}
+pub enum Selection {
+    #[default]
+    None,
+    Single,
+    Multiple,
+}
+pub struct Listbox { /* private */ }
+impl Listbox:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn item(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn item_with_description(
+        mut self,
+        label: impl Into<SharedString>,
+        description: impl Into<SharedString>,
+    ) -> Self;
+    /// Starts a titled group; items added afterwards belong to it.
+    pub fn section(mut self, title: impl Into<SharedString>) -> Self;
+    pub fn selection(mut self, selection: Selection) -> Self;
+    /// Selected item indices (sections are not counted).
+    pub fn selected(mut self, selected: impl IntoIterator<Item = usize>) -> Self;
+    pub fn disabled_items(mut self, disabled: impl IntoIterator<Item = usize>) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn bordered_container(mut self, bordered: bool) -> Self;
+    /// Called with the clicked item index; the caller updates the selection.
+    pub fn on_action(mut self, f: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/listbox.rs
+
+## markdown
+
+Markdown viewer: headings, lists, task lists, tables, quotes, links and highlighted code (react-markdown style).
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Inline {
+    Text(String),
+    Bold(Vec<Inline>),
+    Italic(Vec<Inline>),
+    Code(String),
+    Link { text: Vec<Inline>, url: String },
+    Strike(Vec<Inline>),
+    /// Task-list box; only produced as the first inline of a list item.
+    Check(bool),
+}
+pub enum Block {
+    Heading(u8, Vec<Inline>),
+    Paragraph(Vec<Inline>),
+    Code { lang: String, code: String },
+    Quote(Vec<Block>),
+    List { ordered: bool, start: u32, items: Vec<Vec<Inline>> },
+    Rule,
+    Table { head: Vec<Vec<Inline>>, rows: Vec<Vec<Vec<Inline>>> },
+}
+pub fn parse(src: &str) -> Vec<Block>;
+/// Markdown document renderer. Stateless; `id` namespaces the code-block copy buttons and links.
+pub struct Markdown { /* private */ }
+impl Markdown:
+    pub fn new(id: impl Into<ElementId>, source: impl Into<SharedString>) -> Self;
+    /// Called with the URL of a clicked link. Default: `cx.open_url` for http, https and mailto links only.
+    pub fn on_link(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self;
+/// Only web and mail links open by default; `file:`, `javascript:` and app protocols are ignored.
+pub fn safe_url(url: &str) -> bool;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/markdown.rs
+
+## menubar
+
+Desktop-style menu bar (File / Edit / View) with dropdowns, built on `context_menu::MenuItem`.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds the menubar keys. Call once at startup.
+pub fn bind_keys(cx: &mut App);
+pub enum MenubarEvent {
+    Action(SharedString),
+    Toggle(SharedString, bool),
+}
+/// Horizontal menu bar. Entity: owns the menus, which one is open, and the highlight.
+pub struct Menubar { /* private */ }
+impl Menubar:
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Adds a top-level menu.
+    pub fn menu(mut self, label: impl Into<SharedString>, items: Vec<MenuItem>) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/menubar.rs
+
+## modal
+
+Modal dialog with title, body and footer, in three sizes.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+/// Controlled overlay: render it only while the parent's `open` flag is true.
+pub struct Modal { /* private */ }
+impl Modal:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self;
+    pub fn footer(mut self, footer: impl IntoElement) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn on_close(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/modal.rs
+
+## multi_select
+
+Multi-select / tag input (Entity: chips + embedded `Input` + autocomplete-style popup).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds up/down/enter/escape. Call once at startup, after `anvil_ui::init`.
+pub fn bind_keys(cx: &mut App);
+/// Indices into `options` that are not in `selected` and match `query` (prefix matches first).
+pub fn available(options: &[SharedString], selected: &[SharedString], query: &str) -> Vec<usize>;
+pub enum MultiSelectEvent {
+    Change(Vec<SharedString>),
+}
+pub struct MultiSelect { /* private */ }
+impl MultiSelect:
+    /// Create inside `cx.new(|cx| MultiSelect::new(cx).options(["A", "B"]))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    /// ponytail: the placeholder stays visible even when chips are present (Input has no live placeholder setter)
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self;
+    pub fn options(mut self, options: impl IntoIterator<Item = impl Into<SharedString>>) -> Self;
+    pub fn selected(mut self, selected: impl IntoIterator<Item = impl Into<SharedString>>) -> Self;
+    /// Enter on an unknown query adds it as a new option and selects it.
+    pub fn creatable(mut self, creatable: bool) -> Self;
+    pub fn max_selected(mut self, max: Option<usize>) -> Self;
+    pub fn values(&self) -> &[SharedString];
+    /// Set programmatically; does not emit `Change`.
+    pub fn set_values(&mut self, values: impl IntoIterator<Item = impl Into<SharedString>>, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/multi_select.rs
+
+## otp_input
+
+One-time-code input (shadcn InputOTP style). Entity; handles keys itself.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds backspace / left / right / paste. Call once at startup.
+pub fn bind_keys(cx: &mut App);
+pub enum OtpEvent {
+    Change(String),
+    Complete(String),
+}
+/// Returns the (uppercased) char if allowed: digits only when `numeric`, else A-Z0-9.
+pub fn accept(c: char, numeric: bool) -> Option<char>;
+/// Fills slots from `at` with the valid chars of `text`; returns the new slots and the next active slot.
+pub fn apply_paste(
+    current: &[Option<char>],
+    at: usize,
+    text: &str,
+    numeric: bool,
+) -> (Vec<Option<char>>, usize);
+pub struct OtpInput { /* private */ }
+impl OtpInput:
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Resets groups to one group of `n`.
+    pub fn length(mut self, n: usize) -> Self;
+    /// Group sizes with a dash between groups; call after `length`.
+    pub fn groups(mut self, groups: &[usize]) -> Self;
+    pub fn numeric(mut self, numeric: bool) -> Self;
+    pub fn masked(mut self, masked: bool) -> Self;
+    pub fn invalid(mut self, invalid: bool) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn value(&self) -> &str;
+    pub fn set_invalid(&mut self, invalid: bool, cx: &mut Context<Self>);
+    pub fn clear(&mut self, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/otp_input.rs
+
+## pagination
+
+Pagination with flat, bordered and light variants, siblings and boundaries.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Color {
+    Default,
+    #[default]
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub enum Variant {
+    #[default]
+    Flat,
+    Bordered,
+    Light,
+}
+pub enum Item {
+    Page(usize),
+    Gap,
+}
+/// Pages to show: boundaries at each end plus siblings around `page`; skipped runs become `Gap`
+/// (a run of exactly one page is shown as that page instead).
+pub fn items(total: usize, page: usize, siblings: usize, boundaries: usize) -> Vec<Item>;
+pub struct Pagination { /* private */ }
+impl Pagination:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    /// Number of pages.
+    pub fn total(mut self, total: usize) -> Self;
+    /// Current page, 1-based (clamped to `1..=total`).
+    pub fn page(mut self, page: usize) -> Self;
+    pub fn siblings(mut self, siblings: usize) -> Self;
+    pub fn boundaries(mut self, boundaries: usize) -> Self;
+    pub fn controls(mut self, controls: bool) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    /// Called with the NEW page.
+    pub fn on_change(mut self, f: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/pagination.rs
+
+## popover
+
+Click-to-open floating panel (Entity: owns its open/closed state).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub enum Placement {
+    #[default]
+    Bottom,
+    Top,
+    Right,
+}
+pub struct Popover { /* private */ }
+impl Popover:
+    /// Create inside `cx.new(|cx| Popover::new(cx).trigger(..).content(..))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn trigger(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self;
+    pub fn content(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self;
+    pub fn placement(mut self, placement: Placement) -> Self;
+    /// Initial open state.
+    pub fn open(mut self, open: bool) -> Self;
+    pub fn set_open(&mut self, open: bool, cx: &mut Context<Self>);
+    pub fn is_open(&self) -> bool;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/popover.rs
+
+## progress
+
+Progress bar in three colors and sizes, with optional label and value.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Color {
+    Default,
+    #[default]
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub struct Progress { /* private */ }
+impl Progress:
+    pub fn new() -> Self;
+    /// Clamped to `0.0..=max` when rendered.
+    pub fn value(mut self, value: f32) -> Self;
+    pub fn max(mut self, max: f32) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    /// Shows the percentage (e.g. "40%") top-right.
+    pub fn show_value(mut self, show: bool) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/progress.rs
+
+## radio
+
+Radio group, vertical or horizontal, in three colors and sizes.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Color {
+    Default,
+    #[default]
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub enum Orientation {
+    #[default]
+    Vertical,
+    Horizontal,
+}
+pub struct RadioGroup { /* private */ }
+impl RadioGroup:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn option(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn option_with_description(
+        mut self,
+        label: impl Into<SharedString>,
+        description: impl Into<SharedString>,
+    ) -> Self;
+    pub fn selected(mut self, selected: Option<usize>) -> Self;
+    pub fn orientation(mut self, orientation: Orientation) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    /// Called with the clicked option's index.
+    pub fn on_change(mut self, f: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/radio.rs
+
+## resizable
+
+Resizable panel groups with nesting, min and max sizes and double-click reset (react-resizable-panels style).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Emitted with the new sizes (percent, sum 100) whenever a handle moves.
+pub enum PanelGroupEvent {
+    Resize(Vec<f32>),
+}
+pub struct Panel { /* private */ }
+impl Panel:
+    pub fn new(view: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self;
+    /// Percent of the group. Panels without one share what is left equally.
+    pub fn default_size(mut self, pct: f32) -> Self;
+    pub fn min_size(mut self, pct: f32) -> Self;
+    pub fn max_size(mut self, pct: f32) -> Self;
+/// Move `handle` (between panel `handle` and `handle + 1`) by `delta_pct`, touching only those two
+/// panels and clamping to both panels' min/max. The sum of `sizes` is preserved.
+pub fn resize(sizes: &[f32], handle: usize, delta_pct: f32, mins: &[f32], maxs: &[f32]) -> Vec<f32>;
+pub struct PanelGroup { /* private */ }
+impl PanelGroup:
+    /// Create inside `cx.new(|cx| PanelGroup::new(cx).panel(..).panel(..))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn horizontal(mut self) -> Self;
+    pub fn vertical(mut self) -> Self;
+    pub fn panel(mut self, panel: Panel) -> Self;
+    /// Draw a small grip pill on each handle.
+    pub fn with_handle(mut self, on: bool) -> Self;
+    pub fn sizes(&self) -> &[f32];
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/resizable.rs
+
+## scheduler
+
+Scheduler: week-view time-grid calendar (react-big-calendar / FullCalendar timeGrid style).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub struct Event {
+    pub id: SharedString,
+    pub title: SharedString,
+    pub day: Date,
+    /// Minutes from midnight.
+    pub start: u16,
+    pub end: u16,
+    pub color: Color,
+}
+pub enum SchedulerEvent {
+    Moved(SharedString, Date, u16, u16),
+    Resized(SharedString, u16),
+    Created(Date, u16, u16),
+    Selected(SharedString),
+}
+/// Round to the nearest slot boundary (never negative).
+pub fn snap(minutes: f32, slot: u16) -> u16;
+/// Column index and column count for each event of one day; overlapping events share the width.
+pub fn lay_out(events: &[(u16, u16)]) -> Vec<(usize, usize)>;
+pub struct Scheduler { /* private */ }
+impl Scheduler:
+    /// Create inside `cx.new(|cx| Scheduler::new(cx).week_of(date).events(vec![..]))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    /// Show the week (Sunday-first) containing `d`.
+    pub fn week_of(mut self, d: Date) -> Self;
+    pub fn events(mut self, events: Vec<Event>) -> Self;
+    pub fn hours(mut self, hours: Range<u16>) -> Self;
+    pub fn slot_minutes(mut self, m: u16) -> Self;
+    /// Fix "now" (date, minutes from midnight), e.g. for screenshots and tests.
+    pub fn now(mut self, day: Date, minutes: u16) -> Self;
+    pub fn push_event(&mut self, e: Event, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/scheduler.rs
+
+## select
+
+Dropdown picker (Entity: owns its open/closed state).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub enum Variant {
+    #[default]
+    Flat,
+    Bordered,
+    Faded,
+    Underlined,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+/// Emitted with the new index when the user picks an option.
+pub enum SelectEvent {
+    Change(usize),
+}
+pub struct Select { /* private */ }
+impl Select:
+    /// Create inside `cx.new(|cx| Select::new(cx).options(["A", "B"]))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self;
+    pub fn options(mut self, options: impl IntoIterator<Item = impl Into<SharedString>>) -> Self;
+    pub fn selected(mut self, selected: Option<usize>) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    pub fn selected_index(&self) -> Option<usize>;
+    pub fn selected_label(&self) -> Option<&SharedString>;
+    /// Set programmatically; does not emit `Change`.
+    pub fn set_selected(&mut self, selected: Option<usize>, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/select.rs
+
+## sidebar
+
+App sidebar (shadcn/ui style): header, labelled groups, nested items, icon rail, footer.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// One row. Give it `children` to make it a collapsible parent (one level deep).
+pub struct SidebarItem { /* private */ }
+impl SidebarItem:
+    /// `icon` is a short glyph / emoji / text.
+    pub fn new(
+        id: impl Into<SharedString>,
+        icon: impl Into<SharedString>,
+        label: impl Into<SharedString>,
+    ) -> Self;
+    pub fn badge(mut self, n: usize) -> Self;
+    pub fn children(mut self, children: Vec<SidebarItem>) -> Self;
+pub struct SidebarGroup { /* private */ }
+impl SidebarGroup:
+    pub fn new(label: impl Into<SharedString>, items: Vec<SidebarItem>) -> Self;
+pub enum SidebarEvent {
+    Select(SharedString),
+    Toggle(bool),
+}
+pub struct Sidebar { /* private */ }
+impl Sidebar:
+    pub fn new() -> Self;
+    pub fn groups(mut self, groups: Vec<SidebarGroup>) -> Self;
+    pub fn selected(mut self, id: impl Into<SharedString>) -> Self;
+    /// Ids of parents that start expanded.
+    pub fn expanded(mut self, ids: impl IntoIterator<Item = &'static str>) -> Self;
+    pub fn collapsed(mut self, collapsed: bool) -> Self;
+    /// Header content; the closure receives whether the rail is collapsed.
+    pub fn header(mut self, f: impl Fn(bool) -> AnyElement + 'static) -> Self;
+    pub fn footer(mut self, f: impl Fn(bool) -> AnyElement + 'static) -> Self;
+    pub fn selected_id(&self) -> Option<&SharedString>;
+    pub fn is_collapsed(&self) -> bool;
+    pub fn set_collapsed(&mut self, collapsed: bool, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/sidebar.rs
+
+## skeleton
+
+Skeleton loading placeholder with pulse, swapped for content once loaded.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+/// A pulsing loading placeholder. Size and round it like any element:
+/// `Skeleton::new("name").w(px(200.)).h(px(16.)).rounded_md()`.
+/// Set `.loaded(true)` to render the children instead of the placeholder.
+pub struct Skeleton { /* private */ }
+impl Skeleton:
+    /// The id keys the pulse animation, so it must be stable across frames.
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    /// When true, the children are shown and the placeholder pulse stops.
+    pub fn loaded(mut self, loaded: bool) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/skeleton.rs
+
+## slider
+
+Slider with min, max and step, in three colors and sizes.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub enum Color {
+    Default,
+    #[default]
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+/// Emitted whenever the value changes.
+pub enum SliderEvent {
+    Change(f32),
+}
+pub struct Slider { /* private */ }
+impl Slider:
+    /// Create inside `cx.new(|cx| Slider::new(cx).min(0.).max(100.))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    pub fn min(mut self, min: f32) -> Self;
+    pub fn max(mut self, max: f32) -> Self;
+    pub fn step(mut self, step: f32) -> Self;
+    pub fn value(mut self, value: f32) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn show_value(mut self, show: bool) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    pub fn get_value(&self) -> f32;
+    pub fn set_value(&mut self, v: f32, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/slider.rs
+
+## sonner
+
+Stacked toast notifications that spread on hover, with actions and loading-to-success (Sonner style).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub enum Position {
+    TopRight,
+    TopCenter,
+    #[default]
+    BottomRight,
+    BottomCenter,
+}
+pub enum Kind {
+    #[default]
+    Default,
+    Success,
+    Error,
+    Loading,
+}
+pub struct Notice { /* private */ }
+impl Notice:
+    pub fn new(title: impl Into<SharedString>) -> Self;
+    pub fn description(mut self, d: impl Into<SharedString>) -> Self;
+    pub fn kind(mut self, kind: Kind) -> Self;
+    pub fn action(
+        mut self,
+        label: impl Into<SharedString>,
+        f: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self;
+    pub fn duration(mut self, d: Duration) -> Self;
+    pub fn id(mut self, id: &'static str) -> Self;
+/// (y offset from the front edge, opacity) per card, index 0 = newest/front.
+/// `heights` is the card height.
+pub fn layout(count: usize, expanded: bool, heights: f32) -> Vec<(f32, f32)>;
+/// Create once with `cx.new(|_| Sonner::new())` and render it as a child of the root view.
+pub struct Sonner { /* private */ }
+impl Sonner:
+    pub fn new() -> Self;
+    pub fn position(mut self, p: Position) -> Self;
+    pub fn max_visible(mut self, n: usize) -> Self;
+    pub fn set_position(&mut self, p: Position, cx: &mut Context<Self>);
+    pub fn push(&mut self, notice: Notice, cx: &mut Context<Self>);
+    /// Replace the notice with this id in place (e.g. Loading -> Success).
+    pub fn update(&mut self, id: &str, notice: Notice, cx: &mut Context<Self>);
+    pub fn dismiss(&mut self, id: &str, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/sonner.rs
+
+## sortable
+
+Sortable list: drag a grip handle (or alt-up/alt-down) to reorder rows, dnd-kit style.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Register key bindings; call once at startup (or via `anvil_ui::init`).
+pub fn bind_keys(cx: &mut App);
+pub struct SortItem {
+    pub id: SharedString,
+    pub label: SharedString,
+    pub description: Option<SharedString>,
+    pub disabled: bool,
+}
+impl SortItem:
+    pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self;
+    pub fn description(mut self, sub: impl Into<SharedString>) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+pub enum SortableEvent {
+    /// `to` is the item's final index after the move.
+    Reorder { from: usize, to: usize },
+    Remove(SharedString),
+}
+pub struct Sortable { /* private */ }
+/// Final index of an item dragged from `from` and dropped before/after row `row`.
+pub fn drop_target(from: usize, row: usize, after: bool) -> usize;
+/// Move `v[from]` so it ends up at index `to` (its final position). Out-of-range is a no-op.
+pub fn move_item<T>(v: &mut Vec<T>, from: usize, to: usize);
+impl Sortable:
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    pub fn item(mut self, item: SortItem) -> Self;
+    pub fn items(mut self, items: impl IntoIterator<Item = SortItem>) -> Self;
+    pub fn removable(mut self, removable: bool) -> Self;
+    pub fn get_items(&self) -> &[SortItem];
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/sortable.rs
+
+## spinner
+
+Loading spinner in three colors and sizes.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Color {
+    Default,
+    #[default]
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+/// A looping loading indicator: a faint ring with a dot orbiting it.
+pub struct Spinner { /* private */ }
+impl Spinner:
+    /// The id names the animation, so it must be unique per window.
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    /// Muted text shown under the ring.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/spinner.rs
+
+## stepper
+
+Stepper / wizard (Mantine style). Entity; the host renders the active step's content.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Emitted when the active step changes.
+pub enum StepperEvent {
+    Change(usize),
+}
+pub struct Stepper { /* private */ }
+impl Stepper:
+    pub fn new() -> Self;
+    pub fn step(mut self, title: impl Into<SharedString>) -> Self;
+    /// Adds a step with a description line under the title.
+    pub fn step_with(mut self, title: impl Into<SharedString>, description: impl Into<SharedString>) -> Self;
+    pub fn vertical(mut self, vertical: bool) -> Self;
+    /// Completed steps become clickable to go back.
+    pub fn allow_jump(mut self, allow: bool) -> Self;
+    /// Initial active step (clamped); equal to the step count means completed.
+    pub fn active_step(mut self, i: usize) -> Self;
+    /// Index of the active step; equals the step count once completed.
+    pub fn active(&self) -> usize;
+    pub fn is_completed(&self) -> bool;
+    pub fn next(&mut self, cx: &mut Context<Self>);
+    pub fn back(&mut self, cx: &mut Context<Self>);
+    pub fn set_active(&mut self, i: usize, cx: &mut Context<Self>);
+    pub fn set_error(&mut self, step: usize, error: bool, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/stepper.rs
+
+## switch
+
+Toggle switch in three colors and sizes.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Color {
+    Default,
+    #[default]
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub struct Switch { /* private */ }
+impl Switch:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn checked(mut self, checked: bool) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    /// Receives the new value.
+    pub fn on_change(mut self, f: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/switch.rs
+
+## table
+
+Stateless data table for small datasets.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Selection {
+    #[default]
+    None,
+    Single,
+    Multiple,
+}
+pub enum SortDirection {
+    Asc,
+    Desc,
+}
+pub struct Table { /* private */ }
+impl Table:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn column(mut self, label: impl Into<SharedString>) -> Self;
+    /// Column with a fixed width; other columns share the rest equally.
+    pub fn column_width(mut self, label: impl Into<SharedString>, width: Pixels) -> Self;
+    pub fn row(mut self, cells: impl IntoIterator<Item = impl IntoElement>) -> Self;
+    pub fn striped(mut self, striped: bool) -> Self;
+    pub fn selection(mut self, selection: Selection) -> Self;
+    pub fn selected(mut self, rows: impl IntoIterator<Item = usize>) -> Self;
+    /// Called with the clicked row index.
+    pub fn on_row_click(mut self, f: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self;
+    pub fn sort(mut self, sort: Option<(usize, SortDirection)>) -> Self;
+    /// Called with the clicked column index; the caller sorts its data.
+    pub fn on_sort(mut self, f: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self;
+    pub fn empty(mut self, text: impl Into<SharedString>) -> Self;
+    pub fn hide_header(mut self, hide: bool) -> Self;
+    pub fn wrapper(mut self, wrapper: bool) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/table.rs
+
+## tabs
+
+Tabs with solid, bordered, light and underlined variants, three sizes and full width.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+pub enum Variant {
+    #[default]
+    Solid,
+    Bordered,
+    Light,
+    Underlined,
+}
+pub enum Color {
+    #[default]
+    Default,
+    Primary,
+    Danger,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+pub struct Tabs { /* private */ }
+impl Tabs:
+    pub fn new(id: impl Into<ElementId>) -> Self;
+    pub fn tab(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn selected(mut self, selected: usize) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn full_width(mut self, full_width: bool) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    /// Called with the NEW selected index.
+    pub fn on_change(mut self, f: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tabs.rs
+
+## textarea
+
+Multi-line text input.  The editing core (IME, selection, clipboard, mouse) is adapted from GPUI's `examples/input.rs` (Apache-2.0, Zed Industries), like `input.rs`; this version stacks one shaped line per `\n`-separated line.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds the editing keys. Call once at startup.
+pub fn bind_keys(cx: &mut App);
+pub enum Variant {
+    #[default]
+    Flat,
+    Bordered,
+    Faded,
+    Underlined,
+}
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+/// Emitted whenever the text changes.
+pub enum TextareaEvent {
+    Change,
+}
+pub struct Textarea { /* private */ }
+impl Textarea:
+    /// Create inside `cx.new(|cx| Textarea::new(cx).label("Bio").rows(4))`.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self;
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self;
+    pub fn variant(mut self, variant: Variant) -> Self;
+    pub fn size(mut self, size: Size) -> Self;
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    /// Fixed height of `rows` lines (sets both min and max).
+    pub fn rows(mut self, rows: usize) -> Self;
+    pub fn min_rows(mut self, rows: usize) -> Self;
+    /// Beyond this many lines the content clips (ponytail: no scrolling).
+    pub fn max_rows(mut self, rows: usize) -> Self;
+    pub fn default_value(mut self, text: impl Into<SharedString>) -> Self;
+    pub fn text(&self) -> &str;
+    pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>);
+    /// Show an error under the field and colour it danger; `None` clears it.
+    pub fn set_error(&mut self, error: Option<SharedString>, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/textarea.rs
+
+## theme
+
+Theme colors used by every component; install with `cx.set_global(Theme::dark())`.
+
+Kind: helpers
+
+```rust
+/// Colors used by every Anvil component. Install with [`Theme::light`] / [`Theme::dark`]
+/// via `cx.set_global(...)`, or build your own.
+pub struct Theme {
+    pub background: Hsla,
+    pub foreground: Hsla,
+    pub muted: Hsla,
+    /// Raised panels: cards, popovers, modals.
+    pub surface: Hsla,
+    pub border: Hsla,
+    pub default: Hsla,
+    pub default_foreground: Hsla,
+    pub primary: Hsla,
+    pub primary_foreground: Hsla,
+    pub danger: Hsla,
+    pub danger_foreground: Hsla,
+}
+impl Theme:
+    pub fn light() -> Self;
+    pub fn dark() -> Self;
+    /// The installed theme, or light if none was set.
+    pub fn of(cx: &App) -> Theme;
+```
+
+No standalone example: see the setup snippet at the top and examples/demo.rs (Basics tab).
+
+## toast
+
+Simple toasts (default, primary, danger) with auto-dismiss.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub enum Color {
+    #[default]
+    Default,
+    Primary,
+    Danger,
+}
+pub struct Toast {
+    pub id: usize,
+    pub title: SharedString,
+    pub description: Option<SharedString>,
+    pub color: Color,
+}
+impl Toast:
+    pub fn new(title: impl Into<SharedString>) -> Self;
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self;
+    pub fn color(mut self, color: Color) -> Self;
+/// Create once with `cx.new(|_| Toaster::new())`, render it as a child of the root view,
+/// and call `toaster.update(cx, |t, cx| t.push(Toast::new("Saved"), cx))`.
+pub struct Toaster { /* private */ }
+impl Toaster:
+    pub fn new() -> Self;
+    pub fn push(&mut self, mut toast: Toast, cx: &mut Context<Self>);
+    pub fn dismiss(&mut self, id: usize, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/toast.rs
+
+## tooltip
+
+Tooltip in default, primary and danger colors.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+pub enum Color {
+    #[default]
+    Default,
+    Primary,
+    Danger,
+}
+/// The view GPUI shows on hover. Use `tooltip()` / `tooltip_colored()` instead of building it.
+pub struct Tooltip { /* private */ }
+/// Builder for `.tooltip(...)` on any `Stateful<Div>` (needs `.id(..)`).
+pub fn tooltip_colored(
+    text: impl Into<SharedString>,
+    color: Color,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static;
+/// Default-coloured tooltip builder.
+pub fn tooltip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tooltip.rs
+
+## tree
+
+Tree view (react-arborist / VS Code explorer style), virtualised with `uniform_list`.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds up / down / left / right / enter inside the tree. Call once at startup.
+pub fn bind_keys(cx: &mut App);
+pub struct TreeNode {
+    pub id: SharedString,
+    pub label: SharedString,
+    pub children: Vec<TreeNode>,
+}
+impl TreeNode:
+    pub fn leaf(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self;
+    pub fn branch(
+        id: impl Into<SharedString>,
+        label: impl Into<SharedString>,
+        children: Vec<TreeNode>,
+    ) -> Self;
+pub enum TreeEvent {
+    Select(SharedString),
+}
+/// Depth-first list of the visible nodes with their depth.
+pub fn flatten<'a>(
+    nodes: &'a [TreeNode],
+    expanded: &HashSet<SharedString>,
+) -> Vec<(usize, &'a TreeNode)>;
+pub struct Tree { /* private */ }
+impl Tree:
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    pub fn nodes(mut self, nodes: Vec<TreeNode>) -> Self;
+    pub fn expanded(mut self, ids: impl IntoIterator<Item = &'static str>) -> Self;
+    pub fn selected(&self) -> Option<SharedString>;
+    pub fn is_expanded(&self, id: &str) -> bool;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tree.rs
