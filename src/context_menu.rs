@@ -81,7 +81,10 @@ pub fn next_enabled(items: &[MenuItem], from: Option<usize>, dir: i32) -> Option
         .find(|&i| items[i].selectable())
 }
 
-fn level<'a>(items: &'a [MenuItem], path: &[usize]) -> &'a [MenuItem] {
+/// Shared map of on-screen bounds, keyed by (depth, index).
+pub(crate) type BoundsMap = Rc<RefCell<HashMap<(usize, usize), Bounds<Pixels>>>>;
+
+pub(crate) fn level<'a>(items: &'a [MenuItem], path: &[usize]) -> &'a [MenuItem] {
     let mut cur = items;
     for &i in path {
         if let Some(MenuItem::Submenu { items, .. }) = cur.get(i) {
@@ -91,7 +94,7 @@ fn level<'a>(items: &'a [MenuItem], path: &[usize]) -> &'a [MenuItem] {
     cur
 }
 
-fn item_mut<'a>(items: &'a mut [MenuItem], path: &[usize]) -> Option<&'a mut MenuItem> {
+pub(crate) fn item_mut<'a>(items: &'a mut [MenuItem], path: &[usize]) -> Option<&'a mut MenuItem> {
     let (&i, rest) = path.split_first()?;
     let it = items.get_mut(i)?;
     if rest.is_empty() {
@@ -121,7 +124,7 @@ pub struct ContextMenu {
     path: Vec<usize>,
     /// Highlighted row in the deepest menu.
     hl: Option<usize>,
-    bounds: Rc<RefCell<HashMap<(usize, usize), Bounds<Pixels>>>>,
+    bounds: BoundsMap,
     focus_handle: FocusHandle,
 }
 

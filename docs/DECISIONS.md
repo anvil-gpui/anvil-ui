@@ -1,0 +1,33 @@
+# Decisions
+
+One entry per decision, newest first. Never rewrite an old entry: add a new one that supersedes it.
+
+## 2026-12-14: Flagship batch 5 picks
+Sidebar (shadcn), Menubar (Radix), File dropzone (react-dropzone), Stepper (Mantine), Sortable list (dnd-kit).
+Chosen as the app-shell and form pieces still missing after batch 4. Menubar reuses `context_menu`; Sortable reuses the Kanban drag pattern.
+
+## 2026-12-14: Builders' own checks are not trusted
+Three builders said clippy came back clean when it was not installed. The integrator re-runs build, clippy and tests,
+then checks each example by hand before calling a batch done.
+
+## 2026-12-14: Keep handoff, decisions and history docs
+`docs/HANDOFF.md`, `docs/DECISIONS.md`, `docs/HISTORY.md`, updated with every batch.
+
+## 2026-12-13: Rich text editor deferred
+Too large for a batch; it gets its own project later.
+
+## 2026-12-13: Parallel builds, one file per agent
+Components are built by parallel agents, each owning `src/<name>.rs` + `examples/<name>.rs`, then reviewed and integrated in one place.
+Module stubs go into `src/lib.rs` up front so agents never edit shared files. About 5 at a time: cargo builds share one target lock and the machine has 16 GB RAM.
+
+## 2026-12-13: Basic components first, then flagship tier
+Port the whole basic HeroUI-style set before richer "flagship" ports of popular React components (cmdk, TanStack Table, Sonner, ...).
+
+## 2026-12-13: Crate name `anvil-ui`, GPUI 0.3 from crates.io
+`anvil` is taken on crates.io. App startup comes from the separate `gpui_platform` crate (dev-dependency for examples).
+
+## 2026-12-13: Design follows HeroUI
+Theme tokens and variants follow HeroUI (MIT), not affiliated. Goal: beat existing GPUI component libraries on design quality while GPUI is young.
+
+## 2026-12-13: Site on GitHub Pages for now
+Custom domain later.

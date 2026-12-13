@@ -1,0 +1,21 @@
+# History
+
+What shipped, newest first. Commit hashes are in this repo unless marked _site_.
+
+## 2026-12-14
+- Flagship batch 5: Sidebar, Menubar, File dropzone, Stepper, Sortable list (56 total).
+  Menubar shares `level`/`item_mut`/`BoundsMap` with Context menu. Sortable's drop math is a tested `drop_target` fn.
+- Clippy installed and run for the first time; new files are clean.
+- Added HANDOFF, DECISIONS and HISTORY docs.
+
+## 2026-12-13
+- `d1d8a69` Flagship batch 4: Markdown, Diff view, Scheduler, Heatmap, OTP input (51 total).
+- `3021116` Flagship batch 3: Context menu, Multi-select, Date range picker, Code block, Carousel.
+- `2b4274f` Flagship batch 2: Data grid, Sonner toast stack, Kanban, Tree view, Charts.
+- `fbecd5d` Flagship batch 1: Command palette, Autocomplete, Resizable panels, Color picker.
+- `2e93a93` Basic set finished (32): Textarea, DatePicker, Table, Listbox, Pagination, Popover, Drawer, Alert, Breadcrumbs, Chip, Kbd, Link, Skeleton.
+- `8ef479d` Select, Dropdown, Radio, Slider, Tabs, Accordion, Progress, Spinner, Toast, Avatar, Divider.
+- `51451cb` Checkbox, Switch, Card, Badge, Tooltip, Modal.
+- `8034740` Input.
+- `68d7689` Initial commit: Theme and Button on GPUI 0.3.
+- _site_ Landing page launched on GitHub Pages; updated after each batch (latest `c27f597`).

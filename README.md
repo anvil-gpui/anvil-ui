@@ -12,7 +12,7 @@ anvil-ui = { git = "https://github.com/anvil-gpui/anvil-ui" }
 ```rust
 use anvil_ui::{Button, Input, Theme, button::{Color, Variant}};
 
-anvil_ui::init(cx); // key bindings for Input, Textarea, Command, Autocomplete, Tree, Context menu, Multi-select and OTP input
+anvil_ui::init(cx); // key bindings for Input, Textarea, Command, Autocomplete, Tree, Context menu, Multi-select, OTP input, Menubar and Sortable list
 cx.set_global(Theme::dark());
 
 Button::new("save", "Save")
@@ -95,6 +95,11 @@ cargo run --example demo
 - [x] Week scheduler (drag to move, resize and create, overlapping events, now line), in the style of react-big-calendar
 - [x] Contribution heatmap (month labels, hover tooltip, legend), in the style of react-activity-calendar
 - [x] OTP input (grouped slots, paste, masked, invalid state), in the style of input-otp
+- [x] Sidebar (groups, badges, collapsible sub-items, icon rail), in the style of shadcn/ui Sidebar
+- [x] Menubar (hover to switch menus, submenus, checkbox items, shortcuts, keyboard navigation), in the style of Radix Menubar
+- [x] File dropzone (OS drag and drop, file picker, type and count limits, per-file progress), in the style of react-dropzone
+- [x] Stepper (horizontal and vertical, error state, jump back), in the style of Mantine Stepper
+- [x] Sortable list (drag handle, drop indicator, alt+arrow reordering, pinned rows), in the style of dnd-kit Sortable
 
 Each component has its own example, named after its file in `src/`: `cargo run --example select`, `cargo run --example toast`, and so on.
 
