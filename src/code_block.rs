@@ -1,11 +1,11 @@
 //! Code block with Rust, TOML, JSON and shell highlighting, line numbers, highlighted lines and copy (Shiki style).
 
 #[cfg(target_os = "windows")]
-const MONO: &str = "Cascadia Code";
+pub(crate) const MONO: &str = "Cascadia Code";
 #[cfg(target_os = "macos")]
-const MONO: &str = "Menlo";
+pub(crate) const MONO: &str = "Menlo";
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-const MONO: &str = "DejaVu Sans Mono";
+pub(crate) const MONO: &str = "DejaVu Sans Mono";
 
 use std::{ops::Range, time::Duration};
 

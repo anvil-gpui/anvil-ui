@@ -1,4 +1,5 @@
 use anvil_ui::{
+    ImageCropper, JsonView, Segmented, Terminal, Time, TimePicker,
     HoverCard, NavLink, NavigationMenu, NumberInput, Rating, Timeline, TimelineItem,
     Dropzone, Menubar, Sidebar, SidebarGroup, SidebarItem, SortItem, Sortable, Stepper,
     DiffView, Heatmap, Markdown, OtpEvent, OtpInput, ScheduleItem, Scheduler, SchedulerEvent,
@@ -82,6 +83,11 @@ struct Demo {
     qty: Entity<NumberInput>,
     stars: Entity<Rating>,
     card: Entity<HoverCard>,
+    seg: Entity<Segmented>,
+    time: Entity<TimePicker>,
+    crop: Entity<ImageCropper>,
+    json: Entity<JsonView>,
+    term: Entity<Terminal>,
 }
 
 impl Demo {
@@ -100,6 +106,38 @@ impl Demo {
                     .child(Markdown::new("demo-md", DOC)),
             )
             .child(div().id("docs-diff").flex_1().h_full().overflow_y_scroll().child(self.diff.clone()))
+    }
+
+    fn tools_page(&self) -> impl IntoElement {
+        let heading = |t: &'static str| div().text_xl().child(t);
+        div()
+            .size_full()
+            .flex()
+            .gap_8()
+            .child(
+                div()
+                    .w(px(440.))
+                    .flex()
+                    .flex_col()
+                    .gap_4()
+                    .child(heading("Segmented control"))
+                    .child(self.seg.clone())
+                    .child(heading("Time picker"))
+                    .child(self.time.clone())
+                    .child(heading("Image cropper"))
+                    .child(self.crop.clone()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .gap_4()
+                    .child(heading("JSON viewer"))
+                    .child(div().h(px(260.)).child(self.json.clone()))
+                    .child(heading("Terminal"))
+                    .child(div().flex_1().min_h(px(160.)).child(self.term.clone())),
+            )
     }
 
     fn site_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -813,6 +851,22 @@ fn main() {
                 })
         });
 
+        let seg = cx.new(|cx| Segmented::new(cx).item("Day").item("Week").item("Month").item("Year").selected(1));
+        let time = cx.new(|cx| TimePicker::new(cx).label("Meeting start").default_value(Some(Time::new(9, 30, 0))));
+        let crop = cx.new(|_| {
+            ImageCropper::new(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/demo-shell.png"), (1650, 975))
+                .viewport(px(440.), px(240.))
+                .aspect(16. / 9.)
+                .zoom(1.4)
+        });
+        const JSON: &str = r#"{"users":[{"id":1,"name":"Ada Lovelace","role":"admin","tags":["math","engines"],"address":{"city":"London","zip":"W1"}},{"id":2,"name":"Grace Hopper","role":"editor","tags":["cobol"],"address":{"city":"Arlington","zip":null}}],"meta":{"page":1,"per_page":2,"total":61,"has_more":true}}"#;
+        let json = cx.new(|_| JsonView::new(JSON).expect("valid demo JSON"));
+        let term = cx.new(|cx| {
+            let mut t = Terminal::new().title("cargo build");
+            t.push("\x1b[1;32m   Compiling\x1b[0m gpui v0.3.0\n\x1b[1;32m   Compiling\x1b[0m anvil-ui v0.1.0\n\x1b[1;33mwarning\x1b[0m\x1b[1m: unused variable: `x`\x1b[0m\n\x1b[34m  -->\x1b[0m src/main.rs:4:9\n\x1b[1;32m    Finished\x1b[0m `dev` profile in 3.2s\n", cx);
+            t
+        });
+
         let activity = (0..26 * 7)
             .map(|i| {
                 seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -908,6 +962,11 @@ fn main() {
             qty,
             stars,
             card,
+            seg,
+            time,
+            crop,
+            json,
+            term,
         }
     }
 }
@@ -1316,7 +1375,7 @@ impl Render for Demo {
                 )
             });
 
-        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").tab("App shell").tab("Site").selected(self.page).on_change(cx.listener(
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").tab("App shell").tab("Site").tab("Tools").selected(self.page).on_change(cx.listener(
             |this, i: &usize, _, cx| {
                 this.page = *i;
                 cx.notify();
@@ -1341,8 +1400,10 @@ impl Render for Demo {
             self.planner_page().into_any_element()
         } else if self.page == 8 {
             self.shell_page().into_any_element()
-        } else {
+        } else if self.page == 9 {
             self.site_page(cx).into_any_element()
+        } else {
+            self.tools_page().into_any_element()
         };
 
         div()

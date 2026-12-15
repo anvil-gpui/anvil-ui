@@ -2,12 +2,12 @@
 
 Where things stand, for whoever picks this up next. Update at the end of every working session.
 
-_Last updated: 2026-12-15_
+_Last updated: 2026-12-16_
 
 ## State
 
-- **Library** (`anvil-ui`, this repo): 61 components. The demo (`cargo run --example demo`)
-  has a tab per batch; batch 5 is "App shell" (`docs/demo-shell.png`), batch 6 is "Site".
+- **Library** (`anvil-ui`, this repo): 66 components. The demo (`cargo run --example demo`)
+  has a tab per batch; batch 5 is "App shell" (`docs/demo-shell.png`), batch 6 "Site", batch 7 "Tools".
 - **Site** (`anvil-ui-site`, sibling checkout): GitHub Pages at https://anvil-gpui.github.io/anvil-ui-site/, lists 61 components.
   The flagship showcase shows boards, planner and app shell (the content screenshot was swapped out).
 - Nothing published to crates.io yet; install is via git dependency.
@@ -20,10 +20,13 @@ Run `python scripts/gen_llms.py` (set `PYTHONUTF8=1` on Windows). It rewrites `l
 ## Open checks
 
 - Dropzone: dropping files from Explorer and the file picker are untested by hand (needs a real OS drag).
+- Site (anvil-ui-site) still lists 61; batch 7 and `docs/demo-tools.png` need adding there.
+  The generator already rewrote the site's llms copies.
+- Terminal: stick-to-bottom while scrolled up is untested by hand (the demo log is static).
 
 ## Next up
 
-- More flagship candidates: image cropper, terminal view.
+- More flagship candidates: none queued. Ideas: month calendar view, tags input, gantt/timeline chart, virtual list.
 - Input has no prefix/suffix slot; NumberInput's "$" price case waits on it.
 - NavigationMenu `active` is builder-only (no setter yet).
 - Rich text editor is deferred as its own project (see DECISIONS).

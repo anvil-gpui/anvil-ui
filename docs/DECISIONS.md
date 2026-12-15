@@ -2,6 +2,12 @@
 
 One entry per decision, newest first. Never rewrite an old entry: add a new one that supersedes it.
 
+## 2026-12-16: Flagship batch 7 picks
+Image cropper (react-easy-crop), Terminal view (xterm.js as an output pane), JSON viewer (react-json-view),
+Segmented control (Mantine), Time picker (HeroUI TimeInput + Mantine). The last two roadmap candidates plus three gaps:
+data inspection, toolbar toggles, time entry. Terminal is read-only (no PTY). The JSON viewer has its own small
+parser so the library stays free of serde_json. The monospace font const now lives in `code_block` and is shared.
+
 ## 2026-12-15: Flagship batch 6 picks
 Timeline (Mantine), Number input (HeroUI/Mantine), Rating (Mantine), Hover card (Radix), Navigation menu (Radix).
 The five smallest left on the candidate list; image cropper and terminal view are bigger and wait.

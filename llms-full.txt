@@ -1,6 +1,6 @@
 # Anvil UI
 
-> Themed, typed UI components for GPUI (the Rust UI framework behind Zed), version 0.1, 61 components. Builder APIs, HeroUI-inspired design, light and dark themes.
+> Themed, typed UI components for GPUI (the Rust UI framework behind Zed), version 0.1, 66 components. Builder APIs, HeroUI-inspired design, light and dark themes.
 
 Key facts for writing code with Anvil UI:
 - Call `anvil_ui::init(cx)` once at startup (key bindings) and install a theme: `cx.set_global(Theme::dark())`.
@@ -950,6 +950,64 @@ impl HoverCard:
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/hover_card.rs
 
+## image_cropper
+
+Image cropper (react-easy-crop style): drag to pan, scroll to zoom, crop frame over a dimmed image.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Crop area as fractions (0..1) of the source image.
+pub struct CropRect {
+    /// Left edge.
+    pub x: f32,
+    /// Top edge.
+    pub y: f32,
+    /// Width.
+    pub width: f32,
+    /// Height.
+    pub height: f32,
+}
+/// Emitted after a drag ends or the zoom changes.
+pub enum ImageCropperEvent {
+    /// The crop area changed.
+    Change(CropRect),
+}
+/// Crop frame size (w, h) that fits the viewport (minus padding) at `aspect` (width / height).
+pub fn frame_size(viewport: (f32, f32), aspect: f32) -> (f32, f32);
+/// Pixels per source pixel at zoom 1: the smallest scale that covers the frame.
+pub fn base_scale(frame: (f32, f32), natural: (f32, f32)) -> f32;
+/// Clamps the image-centre offset (from the frame centre) so the displayed image `disp` covers `frame`.
+pub fn clamp_offset(off: (f32, f32), disp: (f32, f32), frame: (f32, f32)) -> (f32, f32);
+/// Offset after zooming `old` -> `new` about the frame centre (the point under the centre stays put).
+pub fn zoom_offset(off: (f32, f32), old: f32, new: f32) -> (f32, f32);
+/// Crop area as fractions of the source image, for image scale `scale` (px per source px).
+pub fn crop_rect(off: (f32, f32), scale: f32, natural: (f32, f32), frame: (f32, f32)) -> CropRect;
+/// Image cropper entity; read the result with [`ImageCropper::crop`].
+pub struct ImageCropper { /* private */ }
+impl ImageCropper:
+    /// Cropper for the image at `path` whose natural size in pixels is `natural_size`.
+    pub fn new(path: impl Into<PathBuf>, natural_size: (u32, u32)) -> Self;
+    /// Crop frame aspect ratio (width / height), e.g. `1.0` or `16. / 9.`.
+    pub fn aspect(mut self, aspect: f32) -> Self;
+    /// Circular frame (the crop area is still the bounding rect).
+    pub fn round(mut self, round: bool) -> Self;
+    /// Viewport size in px.
+    pub fn viewport(mut self, width: Pixels, height: Pixels) -> Self;
+    /// Initial zoom, clamped to 1..=3.
+    pub fn zoom(mut self, zoom: f32) -> Self;
+    /// Current zoom (1..=3).
+    pub fn zoom_level(&self) -> f32;
+    /// Switches between round and square frame.
+    pub fn set_round(&mut self, round: bool, cx: &mut Context<Self>);
+    /// Sets the zoom (clamped to 1..=3) about the frame centre and emits `Change`.
+    pub fn set_zoom(&mut self, zoom: f32, cx: &mut Context<Self>);
+    /// Crop area as fractions of the source image.
+    pub fn crop(&self) -> CropRect;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/image_cropper.rs
+
 ## input
 
 Single-line text input.  The editing core (IME, selection, clipboard, mouse) is adapted from GPUI's `examples/input.rs` (Apache-2.0, Zed Industries); Anvil adds the label, variants, sizes, description and error states.
@@ -994,6 +1052,60 @@ impl Input:
 ```
 
 No standalone example: see the setup snippet at the top and examples/demo.rs (Basics tab).
+
+## json_view
+
+Collapsible JSON tree viewer (react-json-view / devtools style), virtualised with `uniform_list`.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// A parsed JSON value. Objects keep source order.
+pub enum Value {
+    /// `null`
+    Null,
+    /// `true` / `false`
+    Bool(bool),
+    /// A number, kept as its source text so nothing is rounded.
+    Num(String),
+    /// A string with escapes resolved.
+    Str(String),
+    /// An array.
+    Array(Vec<Value>),
+    /// An object as ordered key/value pairs.
+    Object(Vec<(String, Value)>),
+}
+/// Why [`parse`] / [`JsonView::new`] rejected the input.
+pub struct ParseError {
+    /// Human readable reason.
+    pub message: String,
+    /// Byte offset in the source where parsing failed.
+    pub offset: usize,
+}
+/// Parses a complete JSON document; trailing non-whitespace is an error.
+pub fn parse(src: &str) -> Result<Value, ParseError>;
+/// Events emitted by [`JsonView`].
+pub enum JsonViewEvent {
+    /// A row was clicked; the payload is its path, e.g. `$.users[2].name`.
+    Select(SharedString),
+}
+/// Collapsible JSON tree. Build with [`JsonView::new`]; clicking a row selects it and emits
+/// [`JsonViewEvent::Select`].
+pub struct JsonView { /* private */ }
+impl JsonView:
+    /// Parses `source`; the first two levels start expanded.
+    pub fn new(source: &str) -> Result<Self, ParseError>;
+    /// Initially expands containers shallower than `n` levels (0 = all collapsed).
+    pub fn expand_depth(mut self, n: usize) -> Self;
+    /// Expands every object and array.
+    pub fn expand_all(&mut self, cx: &mut Context<Self>);
+    /// Collapses everything down to the root row.
+    pub fn collapse_all(&mut self, cx: &mut Context<Self>);
+    /// Path of the selected row, if any.
+    pub fn selected(&self) -> Option<SharedString>;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/json_view.rs
 
 ## kanban
 
@@ -1670,6 +1782,64 @@ impl Scheduler:
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/scheduler.rs
 
+## segmented
+
+Segmented control (Mantine style): options in a rounded track with a raised thumb that slides to the selection.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Register key bindings (left/right); call once at startup.
+pub fn bind_keys(cx: &mut App);
+/// Control height and text size.
+pub enum Size {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+/// Thumb color.
+pub enum Color {
+    /// Neutral raised thumb.
+    #[default]
+    Default,
+    /// Primary-filled thumb with primary foreground text.
+    Primary,
+}
+/// Emitted when the user changes the selection.
+pub enum SegmentedEvent {
+    /// The newly selected index.
+    Change(usize),
+}
+/// Nearest enabled index from `from` in direction `dir` (+1 / -1), skipping disabled ones; `None` at the ends.
+pub fn next_enabled(disabled: &[bool], from: usize, dir: isize) -> Option<usize>;
+/// Segmented control entity. Build inside `cx.new(|cx| Segmented::new(cx).item("A").item("B"))`.
+pub struct Segmented { /* private */ }
+impl Segmented:
+    /// An empty, medium, default-colored control with the first option selected.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Append an option.
+    pub fn item(mut self, label: impl Into<SharedString>) -> Self;
+    /// Append a disabled option.
+    pub fn item_disabled(mut self, label: impl Into<SharedString>) -> Self;
+    /// Initially selected index.
+    pub fn selected(mut self, selected: usize) -> Self;
+    /// Control size.
+    pub fn size(mut self, size: Size) -> Self;
+    /// Thumb color.
+    pub fn color(mut self, color: Color) -> Self;
+    /// Equal-width segments filling the parent.
+    pub fn full_width(mut self, full_width: bool) -> Self;
+    /// Disable the whole control.
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    /// Currently selected index.
+    pub fn index(&self) -> usize;
+    /// Select `i` (ignored if out of range, disabled or already selected), sliding the thumb and emitting `Change`.
+    pub fn select(&mut self, i: usize, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/segmented.rs
+
 ## select
 
 Dropdown picker (Entity: owns its open/closed state).
@@ -2087,6 +2257,58 @@ impl Tabs:
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tabs.rs
 
+## terminal
+
+Read-only terminal / log output view with ANSI colours, virtualised rows and stick-to-bottom scrolling.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// SGR state applied to a run of text. Colours are indices into the 16-colour palette.
+pub struct AnsiStyle {
+    /// Foreground colour index (0-15), `None` for the default.
+    pub fg: Option<u8>,
+    /// Background colour index (0-15), `None` for none.
+    pub bg: Option<u8>,
+    /// Bold weight.
+    pub bold: bool,
+    /// Dimmed (reduced opacity).
+    pub dim: bool,
+}
+/// A run of text sharing one style.
+pub struct Span {
+    /// The text of the run (no newlines or escape codes).
+    pub text: String,
+    /// Style of the run.
+    pub style: AnsiStyle,
+}
+/// One output line as styled spans.
+pub type Line = Vec<Span>;
+/// Appends `text` to `lines`, continuing the last (open) line and splitting on `\n`.
+/// `lines` must be non-empty; `style` carries SGR state across calls. Supports SGR
+/// reset/bold/dim and 16 fg/bg colours; every other CSI sequence is stripped, `\r` is dropped.
+/// Returns an escape sequence left unfinished at the end of `text`; prefix it to the next chunk.
+pub fn parse_ansi(lines: &mut VecDeque<Line>, style: &mut AnsiStyle, text: &str) -> String;
+/// Read-only log / terminal output pane. Feed it with [`Terminal::push`].
+pub struct Terminal { /* private */ }
+impl Terminal:
+    /// Empty terminal, capped at 10,000 lines.
+    pub fn new() -> Self;
+    /// Sets the maximum number of retained lines; the oldest are dropped first.
+    pub fn max_lines(mut self, n: usize) -> Self;
+    /// Shows a title bar above the output.
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self;
+    /// Number of lines currently held (including a partial last line).
+    pub fn line_count(&self) -> usize;
+    /// Appends output (may hold several lines, a partial line and ANSI colour codes).
+    /// Follows the end of the output unless the user has scrolled up.
+    pub fn push(&mut self, text: &str, cx: &mut Context<Self>);
+    /// Removes all output and resets colours.
+    pub fn clear(&mut self, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/terminal.rs
+
 ## textarea
 
 Multi-line text input.  The editing core (IME, selection, clipboard, mouse) is adapted from GPUI's `examples/input.rs` (Apache-2.0, Zed Industries), like `input.rs`; this version stacks one shaped line per `\n`-separated line.
@@ -2168,6 +2390,71 @@ impl Theme:
 ```
 
 No standalone example: see the setup snippet at the top and examples/demo.rs (Basics tab).
+
+## time_picker
+
+TimePicker: segmented HH:MM(:SS) field with keyboard entry and a column dropdown.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds arrows / tab / backspace / escape for focused time pickers. Call once at startup.
+pub fn bind_keys(cx: &mut App);
+/// A wall-clock time of day, 24-hour, no time zone.
+pub struct Time {
+    pub hour: u8,
+    pub minute: u8,
+    pub second: u8,
+}
+impl Time:
+    /// Builds a time from 24-hour `hour` (0-23), `minute` and `second` (0-59).
+    pub fn new(hour: u8, minute: u8, second: u8) -> Self;
+/// Emitted when the complete value changes.
+pub enum TimePickerEvent {
+    /// `Some` when every visible segment is filled and valid, `None` when one was cleared.
+    Change(Option<Time>),
+}
+/// Steps `cur` by `delta` inside `lo..=hi`, wrapping. An empty segment starts at `lo` (up) or `hi` (down).
+pub fn step(cur: Option<u8>, delta: i32, lo: u8, hi: u8) -> u8;
+/// Feeds one typed digit. `prev` is the first digit still awaiting a second one.
+/// Returns the segment value and the digit still pending (None = segment finished).
+pub fn enter_digit(prev: Option<u8>, d: u8, lo: u8, hi: u8) -> (u8, Option<u8>);
+/// 12-hour clock (1-12, pm) to 24-hour.
+pub fn to_24h(hour12: u8, pm: bool) -> u8;
+/// 24-hour to 12-hour clock (1-12, pm).
+pub fn from_24h(hour: u8) -> (u8, bool);
+/// Segmented time field with a dropdown of hour / minute / AM-PM columns.
+pub struct TimePicker { /* private */ }
+impl TimePicker:
+    /// Create inside `cx.new(|cx| TimePicker::new(cx).label("Start"))`.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Builder: label above the field.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    /// Builder: field style (shared with `DatePicker`).
+    pub fn variant(mut self, v: Variant) -> Self;
+    /// Builder: disable interaction.
+    pub fn disabled(mut self, d: bool) -> Self;
+    /// Builder: show a seconds segment.
+    pub fn with_seconds(mut self, on: bool) -> Self;
+    /// Builder: 12-hour clock with an AM/PM segment (keeps any value already set).
+    pub fn hour12(mut self, on: bool) -> Self;
+    /// Builder: minute step used by the dropdown (default 5).
+    pub fn minute_step(mut self, n: u8) -> Self;
+    /// Builder: earliest valid time; earlier values get the danger border.
+    pub fn min(mut self, t: Time) -> Self;
+    /// Builder: latest valid time; later values get the danger border.
+    pub fn max(mut self, t: Time) -> Self;
+    /// Builder: open the dropdown when a segment is clicked.
+    pub fn open_on_focus(mut self, on: bool) -> Self;
+    /// Builder: initial value (does not emit).
+    pub fn default_value(mut self, t: Option<Time>) -> Self;
+    /// The time, or `None` until every visible segment is filled.
+    pub fn value(&self) -> Option<Time>;
+    /// Set programmatically; does not emit `Change`.
+    pub fn set_value(&mut self, t: Option<Time>, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/time_picker.rs
 
 ## timeline
 
