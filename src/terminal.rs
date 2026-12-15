@@ -11,6 +11,8 @@ use gpui::{
 use anvil_ui::code_block::MONO;
 
 const ROW_H: f32 = 18.;
+/// Longest unfinished escape sequence carried between pushes; longer ones are dropped.
+const MAX_PENDING: usize = 64;
 
 // ponytail: fixed palette (One Dark-ish, tuned for the dark surface), not theme-derived or user-configurable;
 // make it a field on Terminal if hosts need their own scheme. Index 0-7 normal, 8-15 bright.
@@ -96,15 +98,23 @@ pub fn parse_ansi(lines: &mut VecDeque<Line>, style: &mut AnsiStyle, text: &str)
                 chars.next();
                 let mut params = String::new();
                 let mut fin = None;
-                for (_, c) in chars.by_ref() {
+                // only parameter/intermediate bytes may sit inside a CSI; anything else ends it as malformed
+                while let Some(&(_, c)) = chars.peek() {
                     if ('\x40'..='\x7e').contains(&c) {
+                        chars.next();
                         fin = Some(c);
                         break;
                     }
+                    if !('\x20'..='\x3f').contains(&c) {
+                        fin = Some('\0');
+                        break;
+                    }
                     params.push(c);
+                    chars.next();
                 }
                 match fin {
-                    None => {
+                    // cut off at the chunk end: carry it over, unless it is too long to be a real sequence
+                    None if text.len() - i <= MAX_PENDING => {
                         flush(lines, &mut run, *style);
                         return text[i..].to_string();
                     }
@@ -295,5 +305,16 @@ mod tests {
             assert_eq!(l[0][0].0, "a");
             assert_eq!((l[0][1].0.as_str(), l[0][1].1.fg), ("b", Some(1)));
         }
+    }
+
+    #[test]
+    fn malformed_or_huge_csi_is_bounded() {
+        // a newline inside a CSI ends it; the text after it still shows
+        let l = run(&["\x1b[12\nok"]);
+        assert_eq!(l[1][0].0, "ok");
+        // an endless parameter run is not carried over without limit
+        let (mut lines, mut st) = (VecDeque::from([Vec::new()]), AnsiStyle::default());
+        let pending = parse_ansi(&mut lines, &mut st, &format!("\x1b[{}", "1;".repeat(10_000)));
+        assert!(pending.len() <= MAX_PENDING);
     }
 }

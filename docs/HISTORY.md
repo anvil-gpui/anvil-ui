@@ -7,6 +7,7 @@ What shipped, newest first. Commit hashes are in this repo unless marked _site_.
   New "Tools" demo tab and `docs/demo-tools.png`.
   Fixed in review: Time picker ignored all keys (handlers were not on the focused element);
   Terminal dropped ANSI escapes split across two pushes (now carried over, with a test).
+- Terminal: malformed or overlong escape sequences are now dropped instead of buffered without limit (security review).
 - _site_ `6197f28` Site updated to 66 components with the Tools tab screenshot.
 
 ## 2026-12-15
