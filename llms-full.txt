@@ -1,6 +1,6 @@
 # Anvil UI
 
-> Themed, typed UI components for GPUI (the Rust UI framework behind Zed), version 0.1, 56 components. Builder APIs, HeroUI-inspired design, light and dark themes.
+> Themed, typed UI components for GPUI (the Rust UI framework behind Zed), version 0.1, 61 components. Builder APIs, HeroUI-inspired design, light and dark themes.
 
 Key facts for writing code with Anvil UI:
 - Call `anvil_ui::init(cx)` once at startup (key bindings) and install a theme: `cx.set_global(Theme::dark())`.
@@ -919,6 +919,37 @@ impl Heatmap:
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/heatmap.rs
 
+## hover_card
+
+Hover-triggered floating card (Entity), like Radix/shadcn HoverCard.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Card that opens after `open_delay` of hovering the trigger and closes
+/// `close_delay` after the pointer leaves both trigger and card.
+pub struct HoverCard { /* private */ }
+impl HoverCard:
+    /// Create inside `cx.new(|cx| HoverCard::new(cx).trigger(..).content(..))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    /// Element the pointer hovers to reveal the card.
+    pub fn trigger(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self;
+    /// Card body.
+    pub fn content(mut self, f: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self;
+    /// Where the card appears relative to the trigger (default Bottom).
+    pub fn placement(mut self, placement: Placement) -> Self;
+    /// Hover time before the card opens (default 700ms).
+    pub fn open_delay(mut self, d: Duration) -> Self;
+    /// Time after the pointer leaves trigger and card before it closes (default 300ms).
+    pub fn close_delay(mut self, d: Duration) -> Self;
+    /// Card width (default 280px).
+    pub fn width(mut self, width: Pixels) -> Self;
+    /// Whether the card is currently shown.
+    pub fn is_open(&self) -> bool;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/hover_card.rs
+
 ## input
 
 Single-line text input.  The editing core (IME, selection, clipboard, mouse) is adapted from GPUI's `examples/input.rs` (Apache-2.0, Zed Industries); Anvil adds the label, variants, sizes, description and error states.
@@ -1227,6 +1258,93 @@ impl MultiSelect:
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/multi_select.rs
 
+## navigation_menu
+
+Website-style top navigation: plain links and hover/click triggers that open mega-menu panels.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds the navigation menu keys (Escape closes). Call once at startup.
+pub fn bind_keys(cx: &mut App);
+/// Events emitted by [`NavigationMenu`].
+pub enum NavigationMenuEvent {
+    /// A link was chosen; carries its id.
+    Select(SharedString),
+}
+/// A link in a panel (or a top-level plain link): id, title and optional description.
+pub struct NavLink { /* private */ }
+impl NavLink:
+    /// Creates a link with the id emitted on select and the title shown.
+    pub fn new(id: impl Into<SharedString>, title: impl Into<SharedString>) -> Self;
+    /// Adds a muted description line under the title.
+    pub fn description(mut self, text: impl Into<SharedString>) -> Self;
+/// Top navigation bar. Entity: owns the items, which panel is open, and the close timer.
+pub struct NavigationMenu { /* private */ }
+impl NavigationMenu:
+    /// Create inside `cx.new(|cx| NavigationMenu::new(cx).link(..).menu(..))`.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Adds a plain top-level link.
+    pub fn link(mut self, id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self;
+    /// Adds a trigger whose panel shows `links` (2 columns unless [`columns`](Self::columns) follows).
+    pub fn menu(mut self, label: impl Into<SharedString>, links: Vec<NavLink>) -> Self;
+    /// Sets the column count of the most recently added panel.
+    pub fn columns(mut self, n: usize) -> Self;
+    /// Marks the link with this id as the current page.
+    pub fn active(mut self, id: impl Into<SharedString>) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/navigation_menu.rs
+
+## number_input
+
+Numeric input with stepper buttons, min/max clamping and precision (HeroUI/Mantine NumberInput).  Composes an [`Input`] entity; the host configures label/placeholder/size on it.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds ArrowUp / ArrowDown / Enter for focused number inputs. Call once at startup.
+pub fn bind_keys(cx: &mut App);
+/// Emitted when the committed value changes (step, enter, blur or `set_value`).
+pub enum NumberInputEvent {
+    /// The new value; `None` when the field was cleared.
+    Change(Option<f64>),
+}
+/// Pure core: parse `text`, move it by `dir` steps (-1, 0, 1), clamp and round.
+///
+/// Empty text commits as `None` (steps start from 0); unparseable text falls back to `fallback`.
+pub fn resolve(
+    text: &str,
+    fallback: Option<f64>,
+    dir: i32,
+    min: f64,
+    max: f64,
+    step: f64,
+    precision: usize,
+) -> Option<f64>;
+/// Renders a value with a fixed number of decimals.
+pub fn format_value(v: Option<f64>, precision: usize) -> String;
+/// A numeric field with − / + buttons, ArrowUp/Down stepping and clamped commit on blur/enter.
+pub struct NumberInput { /* private */ }
+impl NumberInput:
+    /// Wraps an [`Input`] entity (set its label, placeholder, size, variant yourself).
+    pub fn new(input: Entity<Input>) -> Self;
+    /// Lower bound (inclusive).
+    pub fn min(mut self, min: f64) -> Self;
+    /// Upper bound (inclusive).
+    pub fn max(mut self, max: f64) -> Self;
+    /// Amount added or removed per step (default 1).
+    pub fn step(mut self, step: f64) -> Self;
+    /// Decimal places shown and rounded to (default 0, so set it when step is fractional).
+    pub fn precision(mut self, precision: usize) -> Self;
+    /// The last committed value.
+    pub fn value(&self) -> Option<f64>;
+    /// Sets the value (clamped and rounded) and updates the text; does not emit.
+    pub fn set_value(&mut self, v: Option<f64>, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/number_input.rs
+
 ## otp_input
 
 One-time-code input (shadcn InputOTP style). Entity; handles keys itself.
@@ -1426,6 +1544,54 @@ impl RadioGroup:
 ```
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/radio.rs
+
+## rating
+
+Star rating (Mantine style) with half-star support, hover preview and keyboard control.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Register key bindings (left/right); call once at startup.
+pub fn bind_keys(cx: &mut App);
+/// Star size.
+pub enum Size {
+    Sm,
+    Md,
+    Lg,
+}
+/// Emitted when the user changes the value.
+pub enum RatingEvent {
+    /// The new value (0 = cleared).
+    Change(f32),
+}
+/// Rating value for a pointer at `x` over the star with index `index` spanning `left..left + width`.
+/// Whole stars give `index + 1`; with `fractions = 2` the left half gives `index + 0.5`.
+pub fn value_at(index: usize, x: f32, left: f32, width: f32, fractions: u32) -> f32;
+/// Star rating entity.
+pub struct Rating { /* private */ }
+impl Rating:
+    /// A 5-star, whole-star, editable rating at 0.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Number of stars.
+    pub fn count(mut self, count: usize) -> Self;
+    /// Initial value (clamped to `0..=count`).
+    pub fn value(mut self, value: f32) -> Self;
+    /// Steps per star: 1 = whole stars, 2 = half stars.
+    pub fn fractions(mut self, fractions: u32) -> Self;
+    /// Display only: no hover, click or keyboard.
+    pub fn read_only(mut self, read_only: bool) -> Self;
+    /// Star size.
+    pub fn size(mut self, size: Size) -> Self;
+    /// Filled star color.
+    pub fn color(mut self, color: Hsla) -> Self;
+    /// Current value.
+    pub fn get(&self) -> f32;
+    /// Sets the value (clamped) and emits `Change` if it differs.
+    pub fn set_value(&mut self, v: f32, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/rating.rs
 
 ## resizable
 
@@ -2002,6 +2168,47 @@ impl Theme:
 ```
 
 No standalone example: see the setup snippet at the top and examples/demo.rs (Basics tab).
+
+## timeline
+
+Timeline (Mantine style): vertical list of events with bullets on a connecting line.
+
+Kind: element: build it inline in render(); state lives in your view
+
+```rust
+/// One event in a [`Timeline`].
+pub struct TimelineItem { /* private */ }
+impl TimelineItem:
+    /// Creates an item with a title.
+    pub fn new(title: impl Into<SharedString>) -> Self;
+    /// Muted text under the title.
+    pub fn description(mut self, text: impl Into<SharedString>) -> Self;
+    /// Small timestamp line under the description.
+    pub fn time(mut self, text: impl Into<SharedString>) -> Self;
+    /// Glyph drawn inside the bullet (e.g. "✓"). ponytail: text glyph, not an icon; swap for svg() if a font lacks it.
+    pub fn bullet(mut self, glyph: impl Into<SharedString>) -> Self;
+    /// Custom element shown under the description (cards, links, ...).
+    pub fn body(mut self, body: impl IntoElement) -> Self;
+/// Vertical timeline; stateless, rebuilt each render.
+pub struct Timeline { /* private */ }
+impl Timeline:
+    /// Creates an empty timeline with nothing active.
+    pub fn new() -> Self;
+    /// Appends an item.
+    pub fn item(mut self, item: TimelineItem) -> Self;
+    /// Items up to and including index `i` are highlighted (counted from the end with `reverse_active`).
+    pub fn active(mut self, i: usize) -> Self;
+    /// Bullet diameter in px (default 20).
+    pub fn bullet_size(mut self, px: f32) -> Self;
+    /// Connector line width in px (default 2).
+    pub fn line_width(mut self, px: f32) -> Self;
+    /// Puts bullets on the right and right-aligns the text.
+    pub fn align_right(mut self, right: bool) -> Self;
+    /// Counts `active` from the last item upward (Mantine `reverseActive`).
+    pub fn reverse_active(mut self, reverse: bool) -> Self;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/timeline.rs
 
 ## toast
 

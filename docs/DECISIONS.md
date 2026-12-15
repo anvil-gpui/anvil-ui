@@ -2,6 +2,11 @@
 
 One entry per decision, newest first. Never rewrite an old entry: add a new one that supersedes it.
 
+## 2026-12-15: Flagship batch 6 picks
+Timeline (Mantine), Number input (HeroUI/Mantine), Rating (Mantine), Hover card (Radix), Navigation menu (Radix).
+The five smallest left on the candidate list; image cropper and terminal view are bigger and wait.
+NumberInput wraps an `Input` entity instead of re-implementing editing; HoverCard reuses `popover::Placement`.
+
 ## 2026-12-14: Flagship batch 5 picks
 Sidebar (shadcn), Menubar (Radix), File dropzone (react-dropzone), Stepper (Mantine), Sortable list (dnd-kit).
 Chosen as the app-shell and form pieces still missing after batch 4. Menubar reuses `context_menu`; Sortable reuses the Kanban drag pattern.

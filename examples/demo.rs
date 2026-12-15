@@ -1,4 +1,5 @@
 use anvil_ui::{
+    HoverCard, NavLink, NavigationMenu, NumberInput, Rating, Timeline, TimelineItem,
     Dropzone, Menubar, Sidebar, SidebarGroup, SidebarItem, SortItem, Sortable, Stepper,
     DiffView, Heatmap, Markdown, OtpEvent, OtpInput, ScheduleItem, Scheduler, SchedulerEvent,
     date_picker::Date, date_range::add_days,
@@ -77,6 +78,10 @@ struct Demo {
     timeline: Entity<Stepper>,
     sortable: Entity<Sortable>,
     dropzone: Entity<Dropzone>,
+    nav: Entity<NavigationMenu>,
+    qty: Entity<NumberInput>,
+    stars: Entity<Rating>,
+    card: Entity<HoverCard>,
 }
 
 impl Demo {
@@ -95,6 +100,42 @@ impl Demo {
                     .child(Markdown::new("demo-md", DOC)),
             )
             .child(div().id("docs-diff").flex_1().h_full().overflow_y_scroll().child(self.diff.clone()))
+    }
+
+    fn site_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::of(cx);
+        let heading = |t: &'static str| div().text_xl().child(t);
+        let releases = Timeline::new()
+            .active(2)
+            .item(TimelineItem::new("Repo created").time("Dec 13").bullet("✓"))
+            .item(TimelineItem::new("Basic set").description("32 components").time("Dec 13").bullet("✓"))
+            .item(TimelineItem::new("Flagship batches").description("Command palette to Sortable list").time("Dec 14"))
+            .item(TimelineItem::new("0.1 on crates.io").description("Known-limits list first").time("Soon"));
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_8()
+            .child(div().p_2().rounded_xl().bg(theme.surface).child(self.nav.clone()))
+            .child(
+                div()
+                    .flex()
+                    .gap_12()
+                    .child(div().w(px(320.)).flex().flex_col().gap_4().child(heading("Timeline")).child(releases))
+                    .child(
+                        div()
+                            .w(px(300.))
+                            .flex()
+                            .flex_col()
+                            .gap_4()
+                            .child(heading("Number input"))
+                            .child(self.qty.clone())
+                            .child(heading("Rating"))
+                            .child(self.stars.clone())
+                            .child(heading("Hover card"))
+                            .child(div().flex().gap_1().child("Built by").child(self.card.clone())),
+                    ),
+            )
     }
 
     fn shell_page(&self) -> impl IntoElement {
@@ -720,6 +761,58 @@ fn main() {
             z
         });
 
+        let nav = cx.new(|cx| {
+            NavigationMenu::new(cx)
+                .menu(
+                    "Getting started",
+                    vec![
+                        NavLink::new("intro", "Introduction").description("What Anvil UI is and why."),
+                        NavLink::new("install", "Installation").description("Add the crate and call init."),
+                        NavLink::new("theming", "Theming").description("Light, dark and custom tokens."),
+                    ],
+                )
+                .menu(
+                    "Components",
+                    ["Button", "Input", "Stepper", "Carousel", "Menubar", "Sonner"]
+                        .into_iter()
+                        .map(|n| NavLink::new(n.to_lowercase(), n).description(format!("The {n} component.")))
+                        .collect(),
+                )
+                .columns(2)
+                .link("docs", "Docs")
+                .link("github", "GitHub")
+                .active("docs")
+        });
+        let qty_field = cx.new(|cx| Input::new(cx).label("Quantity"));
+        let qty = cx.new(|cx| {
+            let mut n = NumberInput::new(qty_field).min(0.).max(99.);
+            n.set_value(Some(3.), cx);
+            n
+        });
+        let stars = cx.new(|cx| Rating::new(cx).fractions(2).value(3.5));
+        let card = cx.new(|cx| {
+            HoverCard::new(cx)
+                .trigger(|_, cx| {
+                    div().text_color(Theme::of(cx).primary).underline().cursor_pointer().child("@anvil-gpui").into_any_element()
+                })
+                .content(|_, cx| {
+                    div()
+                        .flex()
+                        .gap_3()
+                        .child(Avatar::new("Anvil UI").size(avatar::Size::Lg))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .child(div().font_weight(FontWeight::SEMIBOLD).child("@anvil-gpui"))
+                                .child(div().text_sm().child("Beautiful, themeable components for GPUI."))
+                                .child(div().text_xs().text_color(Theme::of(cx).muted).child("Joined December 2026")),
+                        )
+                        .into_any_element()
+                })
+        });
+
         let activity = (0..26 * 7)
             .map(|i| {
                 seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -811,6 +904,10 @@ fn main() {
             timeline,
             sortable,
             dropzone,
+            nav,
+            qty,
+            stars,
+            card,
         }
     }
 }
@@ -1219,7 +1316,7 @@ impl Render for Demo {
                 )
             });
 
-        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").tab("App shell").selected(self.page).on_change(cx.listener(
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").tab("App shell").tab("Site").selected(self.page).on_change(cx.listener(
             |this, i: &usize, _, cx| {
                 this.page = *i;
                 cx.notify();
@@ -1242,8 +1339,10 @@ impl Render for Demo {
             self.docs_page().into_any_element()
         } else if self.page == 7 {
             self.planner_page().into_any_element()
-        } else {
+        } else if self.page == 8 {
             self.shell_page().into_any_element()
+        } else {
+            self.site_page(cx).into_any_element()
         };
 
         div()

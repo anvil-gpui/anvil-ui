@@ -2,6 +2,10 @@
 
 What shipped, newest first. Commit hashes are in this repo unless marked _site_.
 
+## 2026-12-15
+- Flagship batch 6: Timeline, Number input, Rating, Hover card, Navigation menu (61 total).
+  New "Site" demo tab; all five checked by hand in the demo (hover, click, arrow keys, Escape).
+
 ## 2026-12-14
 - AI agent support: `llms.txt`, `llms-full.txt`, `anvil-ui-mcp` server, generator script; `//!` docs on every module; site serves both files.
 - `e9e9024` Flagship batch 5: Sidebar, Menubar, File dropzone, Stepper, Sortable list (56 total).
