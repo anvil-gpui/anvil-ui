@@ -3,10 +3,11 @@
 What shipped, newest first. Commit hashes are in this repo unless marked _site_.
 
 ## 2026-12-16
-- Flagship batch 7: Image cropper, Terminal view, JSON viewer, Segmented control, Time picker (66 total).
+- `2876401` Flagship batch 7: Image cropper, Terminal view, JSON viewer, Segmented control, Time picker (66 total).
   New "Tools" demo tab and `docs/demo-tools.png`.
   Fixed in review: Time picker ignored all keys (handlers were not on the focused element);
   Terminal dropped ANSI escapes split across two pushes (now carried over, with a test).
+- _site_ `6197f28` Site updated to 66 components with the Tools tab screenshot.
 
 ## 2026-12-15
 - `564a2b0` Flagship batch 6: Timeline, Number input, Rating, Hover card, Navigation menu (61 total).
