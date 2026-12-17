@@ -3,12 +3,12 @@
 What shipped, newest first. Commit hashes are in this repo unless marked _site_.
 
 ## 2026-12-17
-- `BATCH8` Flagship batch 8: Month view, Gantt chart, Tags input, Virtual list (70 total), plus Input
+- `3b643b3` Flagship batch 8: Month view, Gantt chart, Tags input, Virtual list (70 total), plus Input
   `start_content`/`end_content` text adornments (NumberInput forwards them; the "$" price case works).
   New "Planning" demo tab and `docs/demo-planning.png`.
   Fixed in review: Gantt duplicated the day-count math (now shares `date_range`'s); Tags input showed a nested box
   (inner Input now Underlined); `tags_input` and `virtual_list` key bindings moved into `anvil_ui::init`.
-- _site_ Site updated to 70 components with the Planning tab screenshot.
+- _site_ `9f346c3` Site updated to 70 components with the Planning tab screenshot.
 
 ## 2026-12-16
 - `2876401` Flagship batch 7: Image cropper, Terminal view, JSON viewer, Segmented control, Time picker (66 total).
