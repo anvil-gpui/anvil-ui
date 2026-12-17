@@ -4,7 +4,7 @@
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, Render,
-    Window, actions, div, prelude::*, px,
+    SharedString, Window, actions, div, prelude::*, px,
 };
 
 use crate::{Input, Theme};
@@ -65,6 +65,8 @@ pub struct NumberInput {
     step: f64,
     precision: usize,
     hooked: bool,
+    start: Option<SharedString>,
+    end: Option<SharedString>,
 }
 
 impl EventEmitter<NumberInputEvent> for NumberInput {}
@@ -72,7 +74,7 @@ impl EventEmitter<NumberInputEvent> for NumberInput {}
 impl NumberInput {
     /// Wraps an [`Input`] entity (set its label, placeholder, size, variant yourself).
     pub fn new(input: Entity<Input>) -> Self {
-        Self { input, value: None, min: f64::MIN, max: f64::MAX, step: 1.0, precision: 0, hooked: false }
+        Self { input, value: None, min: f64::MIN, max: f64::MAX, step: 1.0, precision: 0, hooked: false, start: None, end: None }
     }
 
     /// Lower bound (inclusive).
@@ -96,6 +98,18 @@ impl NumberInput {
     /// Decimal places shown and rounded to (default 0, so set it when step is fractional).
     pub fn precision(mut self, precision: usize) -> Self {
         self.precision = precision;
+        self
+    }
+
+    /// Start adornment such as `"$"`; forwarded to the wrapped [`Input`] on first render.
+    pub fn start_content(mut self, content: impl Into<SharedString>) -> Self {
+        self.start = Some(content.into());
+        self
+    }
+
+    /// End adornment such as `"kg"`; forwarded to the wrapped [`Input`] on first render.
+    pub fn end_content(mut self, content: impl Into<SharedString>) -> Self {
+        self.end = Some(content.into());
         self
     }
 
@@ -156,6 +170,15 @@ impl Render for NumberInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.hooked {
             self.hooked = true;
+            let (start, end) = (self.start.take(), self.end.take());
+            self.input.update(cx, |i, cx| {
+                if start.is_some() {
+                    i.set_start_content(start, cx);
+                }
+                if end.is_some() {
+                    i.set_end_content(end, cx);
+                }
+            });
             let handle = self.input.read(cx).focus_handle(cx);
             cx.on_focus_out(&handle, window, |this, _, _, cx| this.apply(0, cx)).detach();
         }

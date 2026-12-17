@@ -77,6 +77,8 @@ pub struct Input {
     label: Option<SharedString>,
     description: Option<SharedString>,
     error: Option<SharedString>,
+    start_content: Option<SharedString>,
+    end_content: Option<SharedString>,
     variant: Variant,
     size: Size,
     disabled: bool,
@@ -100,6 +102,8 @@ impl Input {
             label: None,
             description: None,
             error: None,
+            start_content: None,
+            end_content: None,
             variant: Variant::default(),
             size: Size::default(),
             disabled: false,
@@ -125,6 +129,31 @@ impl Input {
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
+    }
+
+    /// Text adornment inside the border before the text, e.g. `"$"` or `"https://"`.
+    // ponytail: text only; an element/icon slot needs a `Fn(&mut Window,&mut App)->AnyElement` factory
+    pub fn start_content(mut self, content: impl Into<SharedString>) -> Self {
+        self.start_content = Some(content.into());
+        self
+    }
+
+    /// Text adornment inside the border after the text, e.g. `"kg"`.
+    pub fn end_content(mut self, content: impl Into<SharedString>) -> Self {
+        self.end_content = Some(content.into());
+        self
+    }
+
+    /// Sets or clears the start adornment on a live input.
+    pub fn set_start_content(&mut self, content: Option<SharedString>, cx: &mut Context<Self>) {
+        self.start_content = content;
+        cx.notify();
+    }
+
+    /// Sets or clears the end adornment on a live input.
+    pub fn set_end_content(&mut self, content: Option<SharedString>, cx: &mut Context<Self>) {
+        self.end_content = content;
+        cx.notify();
     }
 
     pub fn variant(mut self, variant: Variant) -> Self {
@@ -683,7 +712,10 @@ impl Render for Input {
             .text_size(text_size)
             .line_height(text_size * 1.5)
             .text_color(theme.foreground)
-            .child(TextElement { input: cx.entity() });
+            .gap_2()
+            .children(self.start_content.clone().map(|t| div().text_color(theme.muted).child(t)))
+            .child(div().flex_1().min_w_0().child(TextElement { input: cx.entity() }))
+            .children(self.end_content.clone().map(|t| div().text_color(theme.muted).child(t)));
 
         field = if self.variant == Variant::Underlined {
             field

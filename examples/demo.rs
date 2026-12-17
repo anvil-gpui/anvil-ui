@@ -1,4 +1,5 @@
 use anvil_ui::{
+    Gantt, GanttTask, MonthEvent, MonthView, TagsInput, VirtualList, month_view::WeekStart,
     ImageCropper, JsonView, Segmented, Terminal, Time, TimePicker,
     HoverCard, NavLink, NavigationMenu, NumberInput, Rating, Timeline, TimelineItem,
     Dropzone, Menubar, Sidebar, SidebarGroup, SidebarItem, SortItem, Sortable, Stepper,
@@ -88,6 +89,10 @@ struct Demo {
     crop: Entity<ImageCropper>,
     json: Entity<JsonView>,
     term: Entity<Terminal>,
+    gantt: Entity<Gantt>,
+    month: Entity<MonthView>,
+    topics: Entity<TagsInput>,
+    vlist: Entity<VirtualList>,
 }
 
 impl Demo {
@@ -106,6 +111,35 @@ impl Demo {
                     .child(Markdown::new("demo-md", DOC)),
             )
             .child(div().id("docs-diff").flex_1().h_full().overflow_y_scroll().child(self.diff.clone()))
+    }
+
+    fn planning_page(&self) -> impl IntoElement {
+        let heading = |t: &'static str| div().text_xl().child(t);
+        div()
+            .size_full()
+            .flex()
+            .gap_8()
+            .child(
+                div()
+                    .w(px(380.))
+                    .flex()
+                    .flex_col()
+                    .gap_4()
+                    .child(heading("Tags input"))
+                    .child(self.topics.clone())
+                    .child(heading("Virtual list (100,000 rows)"))
+                    .child(div().flex_1().min_h(px(200.)).child(self.vlist.clone())),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap_4()
+                    .child(div().h(px(226.)).child(self.gantt.clone()))
+                    .child(div().flex_1().min_h_0().child(self.month.clone())),
+            )
     }
 
     fn tools_page(&self) -> impl IntoElement {
@@ -861,6 +895,48 @@ fn main() {
         });
         const JSON: &str = r#"{"users":[{"id":1,"name":"Ada Lovelace","role":"admin","tags":["math","engines"],"address":{"city":"London","zip":"W1"}},{"id":2,"name":"Grace Hopper","role":"editor","tags":["cobol"],"address":{"city":"Arlington","zip":null}}],"meta":{"page":1,"per_page":2,"total":61,"has_more":true}}"#;
         let json = cx.new(|_| JsonView::new(JSON).expect("valid demo JSON"));
+        let t0 = add_days(Date::today(), -6);
+        let d = move |n: i32| add_days(t0, n);
+        let gantt = cx.new(|cx| {
+            Gantt::new(cx).col_width(24.).tasks([
+                GanttTask::new("research", "Research", d(0), d(4)).progress(1.),
+                GanttTask::new("design", "Design", d(5), d(11)).progress(0.8).depends_on("research"),
+                GanttTask::milestone("m1", "Design sign-off", d(12)).color(gpui::rgb(0xf5a524)).depends_on("design"),
+                GanttTask::new("build", "Build", d(13), d(24)).progress(0.45).depends_on("m1"),
+                GanttTask::new("docs", "Docs", d(15), d(21)).progress(0.2).color(gpui::rgb(0x17c964)),
+            ])
+        });
+        let now = Date::today();
+        let md = move |day: u8| Date::new(now.year, now.month, day);
+        let month = cx.new(|cx| {
+            MonthView::new(cx).week_start(WeekStart::Monday).max_pills(1).events(vec![
+                MonthEvent::new("1", "Sprint planning", md(2)).color(chip::Color::Primary),
+                MonthEvent::new("2", "Design review", md(9)),
+                MonthEvent::new("3", "Release v0.2", md(16)).color(chip::Color::Danger),
+                MonthEvent::new("5", "Retro", md(30)).color(chip::Color::Primary),
+                MonthEvent::new("6", "Offsite", md(23)).color(chip::Color::Danger),
+            ])
+        });
+        let topics = cx.new(|cx| {
+            TagsInput::new(cx)
+                .label("Topics")
+                .placeholder("Add a topic")
+                .tags(["gpui", "rust"])
+                .suggestions(["design", "desktop", "components", "themes", "zed"])
+        });
+        const NAMES: [&str; 6] = ["Ada", "Grace", "Linus", "Margaret", "Dennis", "Barbara"];
+        let vlist = cx.new(|cx| {
+            VirtualList::new(cx, 100_000, |i, _, _| {
+                div()
+                    .w_full()
+                    .flex()
+                    .justify_between()
+                    .px_3()
+                    .child(format!("#{i}  {}", NAMES[i % NAMES.len()]))
+                    .child(format!("{}", (i * 7919) % 10_000))
+                    .into_any_element()
+            })
+        });
         let term = cx.new(|cx| {
             let mut t = Terminal::new().title("cargo build");
             t.push("\x1b[1;32m   Compiling\x1b[0m gpui v0.3.0\n\x1b[1;32m   Compiling\x1b[0m anvil-ui v0.1.0\n\x1b[1;33mwarning\x1b[0m\x1b[1m: unused variable: `x`\x1b[0m\n\x1b[34m  -->\x1b[0m src/main.rs:4:9\n\x1b[1;32m    Finished\x1b[0m `dev` profile in 3.2s\n", cx);
@@ -967,6 +1043,10 @@ fn main() {
             crop,
             json,
             term,
+            gantt,
+            month,
+            topics,
+            vlist,
         }
     }
 }
@@ -1375,7 +1455,7 @@ impl Render for Demo {
                 )
             });
 
-        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").tab("App shell").tab("Site").tab("Tools").selected(self.page).on_change(cx.listener(
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").tab("App shell").tab("Site").tab("Tools").tab("Planning").selected(self.page).on_change(cx.listener(
             |this, i: &usize, _, cx| {
                 this.page = *i;
                 cx.notify();
@@ -1402,8 +1482,10 @@ impl Render for Demo {
             self.shell_page().into_any_element()
         } else if self.page == 9 {
             self.site_page(cx).into_any_element()
-        } else {
+        } else if self.page == 10 {
             self.tools_page().into_any_element()
+        } else {
+            self.planning_page().into_any_element()
         };
 
         div()

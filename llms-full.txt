@@ -1,6 +1,6 @@
 # Anvil UI
 
-> Themed, typed UI components for GPUI (the Rust UI framework behind Zed), version 0.1, 66 components. Builder APIs, HeroUI-inspired design, light and dark themes.
+> Themed, typed UI components for GPUI (the Rust UI framework behind Zed), version 0.1, 70 components. Builder APIs, HeroUI-inspired design, light and dark themes.
 
 Key facts for writing code with Anvil UI:
 - Call `anvil_ui::init(cx)` once at startup (key bindings) and install a theme: `cx.set_global(Theme::dark())`.
@@ -706,6 +706,7 @@ Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe t
 
 ```rust
 pub type Range = Option<(Date, Option<Date>)>;
+/// `d` shifted by `n` days (negative goes back).
 pub fn add_days(d: Date, n: i32) -> Date;
 /// Inclusive on both ends.
 pub fn in_range(d: Date, start: Date, end: Date) -> bool;
@@ -892,6 +893,76 @@ impl Dropzone:
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/dropzone.rs
 
+## gantt
+
+Gantt: task list plus a horizontally scrollable day timeline with draggable bars and dependencies.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// One task row: a bar from `start` to `end` (inclusive), or a milestone on `start`.
+pub struct GanttTask {
+    /// Stable id, used by events and `depends_on`.
+    pub id: SharedString,
+    /// Label in the left column.
+    pub name: SharedString,
+    /// First day of the bar.
+    pub start: Date,
+    /// Last day of the bar (inclusive).
+    pub end: Date,
+    /// Completed fraction, 0..=1.
+    pub progress: f32,
+    /// Bar color; the theme primary when `None`.
+    pub color: Option<Hsla>,
+    /// Draw a diamond on `start` instead of a bar.
+    pub milestone: bool,
+    /// Ids of tasks that must finish before this one starts.
+    pub deps: Vec<SharedString>,
+}
+impl GanttTask:
+    /// A bar task from `start` to `end` inclusive.
+    pub fn new(id: impl Into<SharedString>, name: impl Into<SharedString>, start: Date, end: Date) -> Self;
+    /// A zero-length milestone on `date`.
+    pub fn milestone(id: impl Into<SharedString>, name: impl Into<SharedString>, date: Date) -> Self;
+    /// Completed fraction, clamped to 0..=1.
+    pub fn progress(mut self, p: f32) -> Self;
+    /// Bar color override.
+    pub fn color(mut self, c: impl Into<Hsla>) -> Self;
+    /// Draw a connector from task `id`'s end to this task's start.
+    pub fn depends_on(mut self, id: impl Into<SharedString>) -> Self;
+/// Events emitted by [`Gantt`].
+pub enum GanttEvent {
+    /// A bar was pressed (also fires when a drag starts); carries the task id.
+    Selected(SharedString),
+    /// A bar was dropped on new days; the task already holds the new dates.
+    Moved {
+        /// Task id.
+        id: SharedString,
+        /// New start date.
+        start: Date,
+        /// New end date.
+        end: Date,
+    },
+}
+/// Gantt chart entity. Subscribe to [`GanttEvent`] for selection and moves.
+pub struct Gantt { /* private */ }
+impl Gantt:
+    /// Empty chart, 28px day columns, today line on.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    /// Replace all tasks.
+    pub fn tasks(mut self, tasks: impl IntoIterator<Item = GanttTask>) -> Self;
+    /// Day column width in px (zoom); clamped to 8..=120.
+    pub fn col_width(mut self, w: f32) -> Self;
+    /// Date of the today line (`None` hides it). Defaults to the system date.
+    pub fn today(mut self, d: Option<Date>) -> Self;
+    /// Change zoom at runtime.
+    pub fn set_col_width(&mut self, w: f32, cx: &mut Context<Self>);
+    /// Currently selected task, if any.
+    pub fn selected(&self) -> Option<&GanttTask>;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/gantt.rs
+
 ## heatmap
 
 GitHub-style contribution heatmap (stateless; hover state lives in a keyed state).
@@ -1041,6 +1112,14 @@ impl Input:
     pub fn label(mut self, label: impl Into<SharedString>) -> Self;
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self;
     pub fn description(mut self, description: impl Into<SharedString>) -> Self;
+    /// Text adornment inside the border before the text, e.g. `"$"` or `"https://"`.
+    pub fn start_content(mut self, content: impl Into<SharedString>) -> Self;
+    /// Text adornment inside the border after the text, e.g. `"kg"`.
+    pub fn end_content(mut self, content: impl Into<SharedString>) -> Self;
+    /// Sets or clears the start adornment on a live input.
+    pub fn set_start_content(&mut self, content: Option<SharedString>, cx: &mut Context<Self>);
+    /// Sets or clears the end adornment on a live input.
+    pub fn set_end_content(&mut self, content: Option<SharedString>, cx: &mut Context<Self>);
     pub fn variant(mut self, variant: Variant) -> Self;
     pub fn size(mut self, size: Size) -> Self;
     pub fn disabled(mut self, disabled: bool) -> Self;
@@ -1051,7 +1130,7 @@ impl Input:
     pub fn set_error(&mut self, error: Option<SharedString>, cx: &mut Context<Self>);
 ```
 
-No standalone example: see the setup snippet at the top and examples/demo.rs (Basics tab).
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/input.rs
 
 ## json_view
 
@@ -1337,6 +1416,79 @@ impl Modal:
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/modal.rs
 
+## month_view
+
+MonthView: full-page month calendar grid (6 weeks) with event pills, day selection and month navigation.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// First day of the week shown in the leftmost column.
+pub enum WeekStart {
+    /// Sunday first.
+    #[default]
+    Sunday,
+    /// Monday first.
+    Monday,
+}
+/// An all-day event shown as a pill on its day.
+pub struct MonthEvent {
+    /// Identifier echoed back in `MonthViewEvent::EventClicked`.
+    pub id: SharedString,
+    /// Pill text.
+    pub title: SharedString,
+    /// The day the event falls on.
+    pub day: Date,
+    /// Pill tint.
+    pub color: Color,
+}
+impl MonthEvent:
+    /// A default-colored event.
+    pub fn new(id: impl Into<SharedString>, title: impl Into<SharedString>, day: Date) -> Self;
+    /// Pill tint.
+    pub fn color(mut self, color: Color) -> Self;
+/// Emitted by `MonthView`.
+pub enum MonthViewEvent {
+    /// A day cell was clicked (it is now the selection).
+    DaySelected(Date),
+    /// An event pill was clicked; carries `MonthEvent::id`.
+    EventClicked(SharedString),
+    /// The visible month changed (year, month 1-12).
+    MonthChanged(i32, u8),
+}
+/// The first date of the 6x7 grid for `year`/`month`: the `week_start` weekday on or before the 1st.
+pub fn first_visible(year: i32, month: u8, week_start: WeekStart) -> Date;
+/// Month calendar entity. Build inside `cx.new(|cx| MonthView::new(cx).month(2025, 6).events(..))`.
+pub struct MonthView { /* private */ }
+impl MonthView:
+    /// Shows the current month (UTC), Sunday-first, today highlighted, up to 3 pills per day.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    /// Month to show (1-12).
+    pub fn month(mut self, year: i32, month: u8) -> Self;
+    /// First weekday column.
+    pub fn week_start(mut self, week_start: WeekStart) -> Self;
+    /// Replace all events.
+    pub fn events(mut self, events: Vec<MonthEvent>) -> Self;
+    /// Initially selected day.
+    pub fn selected(mut self, selected: Option<Date>) -> Self;
+    /// Override which day counts as today (`None` disables the highlight).
+    pub fn today(mut self, today: Option<Date>) -> Self;
+    /// Pills shown per cell before "+N more".
+    pub fn max_pills(mut self, n: usize) -> Self;
+    /// Currently selected day.
+    pub fn selected_day(&self) -> Option<Date>;
+    /// Visible (year, month).
+    pub fn shown(&self) -> (i32, u8);
+    /// Add an event.
+    pub fn push_event(&mut self, e: MonthEvent, cx: &mut Context<Self>);
+    /// Show `year`/`month`, emitting `MonthChanged`.
+    pub fn set_month(&mut self, year: i32, month: u8, cx: &mut Context<Self>);
+    /// Select `d`, emitting `DaySelected`.
+    pub fn select(&mut self, d: Date, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/month_view.rs
+
 ## multi_select
 
 Multi-select / tag input (Entity: chips + embedded `Input` + autocomplete-style popup).
@@ -1449,6 +1601,10 @@ impl NumberInput:
     pub fn step(mut self, step: f64) -> Self;
     /// Decimal places shown and rounded to (default 0, so set it when step is fractional).
     pub fn precision(mut self, precision: usize) -> Self;
+    /// Start adornment such as `"$"`; forwarded to the wrapped [`Input`] on first render.
+    pub fn start_content(mut self, content: impl Into<SharedString>) -> Self;
+    /// End adornment such as `"kg"`; forwarded to the wrapped [`Input`] on first render.
+    pub fn end_content(mut self, content: impl Into<SharedString>) -> Self;
     /// The last committed value.
     pub fn value(&self) -> Option<f64>;
     /// Sets the value (clamped and rounded) and updates the text; does not emit.
@@ -2257,6 +2413,52 @@ impl Tabs:
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tabs.rs
 
+## tags_input
+
+Tags input: removable chips plus an inline text field; Enter or comma commits a tag.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Binds up/down/enter/escape for focused tag inputs. Call once at startup, after `anvil_ui::init`.
+pub fn bind_keys(cx: &mut App);
+/// Pure core: the tag `text` would commit as, or `None` when it is empty after trimming,
+/// a duplicate (unless `allow_duplicates`), or `tags` already holds `max` entries.
+pub fn commit(tags: &[SharedString], text: &str, max: Option<usize>, allow_duplicates: bool) -> Option<SharedString>;
+/// Emitted when the tag list changes.
+pub enum TagsInputEvent {
+    /// The full new tag list.
+    Change(Vec<SharedString>),
+}
+/// A field of removable tag chips with an inline text caret.
+pub struct TagsInput { /* private */ }
+impl TagsInput:
+    /// Create inside `cx.new(|cx| TagsInput::new(cx).label("Tags"))`.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    /// Label above the field.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    /// Helper text below the field.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self;
+    /// ponytail: the placeholder stays visible even when tags are present (Input has no live placeholder setter)
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self;
+    /// Suggestions shown under the field, filtered by the typed text.
+    pub fn suggestions(mut self, s: impl IntoIterator<Item = impl Into<SharedString>>) -> Self;
+    /// Initial tags.
+    pub fn tags(mut self, tags: impl IntoIterator<Item = impl Into<SharedString>>) -> Self;
+    /// Maximum number of tags (`None` for unlimited).
+    pub fn max_tags(mut self, max: Option<usize>) -> Self;
+    /// Allow the same tag more than once (default false).
+    pub fn allow_duplicates(mut self, allow: bool) -> Self;
+    /// Disabled fields cannot be edited and their tags cannot be removed.
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    /// The current tags.
+    pub fn values(&self) -> &[SharedString];
+    /// Set programmatically; does not emit `Change`.
+    pub fn set_values(&mut self, tags: impl IntoIterator<Item = impl Into<SharedString>>, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tags_input.rs
+
 ## terminal
 
 Read-only terminal / log output view with ANSI colours, virtualised rows and stick-to-bottom scrolling.
@@ -2596,3 +2798,64 @@ impl Tree:
 ```
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tree.rs
+
+## virtual_list
+
+Virtual list: themed, keyboard-navigable list that renders only visible rows, built on `uniform_list`.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Register key bindings (up/down/home/end/pageup/pagedown); call once at startup.
+pub fn bind_keys(cx: &mut App);
+/// Emitted when the selection changes.
+pub enum VirtualListEvent {
+    /// The newly selected row index.
+    Select(usize),
+}
+/// Keyboard movement of the selection.
+pub enum Move {
+    /// One row up.
+    Prev,
+    /// One row down.
+    Next,
+    /// First row.
+    First,
+    /// Last row.
+    Last,
+    /// One page up.
+    PagePrev,
+    /// One page down.
+    PageNext,
+}
+/// New selection after `mv` in a list of `len` rows, clamped to `0..len`; `None` for an empty list.
+/// With no current selection, down/page-down start at the first row and up/page-up at the last.
+pub fn move_selection(current: Option<usize>, len: usize, mv: Move, page: usize) -> Option<usize>;
+/// Virtualised list entity. Build inside `cx.new(|cx| VirtualList::new(cx, 100_000, |i, _, _| ...))`.
+pub struct VirtualList { /* private */ }
+impl VirtualList:
+    /// A list of `count` rows, each drawn by `render_row(index, window, cx)`.
+    pub fn new(
+        cx: &mut Context<Self>,
+        count: usize,
+        render_row: impl Fn(usize, &mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self;
+    /// Row height in pixels (default 32).
+    pub fn row_height(mut self, h: f32) -> Self;
+    /// Rows moved by page up / page down (default 10).
+    pub fn page_size(mut self, n: usize) -> Self;
+    /// Text shown when the list has no rows.
+    pub fn empty_text(mut self, text: impl Into<SharedString>) -> Self;
+    /// Currently selected row, if any.
+    pub fn selected_index(&self) -> Option<usize>;
+    /// Number of rows.
+    pub fn count(&self) -> usize;
+    /// Change the row count (drops a selection that is now out of range).
+    pub fn set_count(&mut self, count: usize, cx: &mut Context<Self>);
+    /// Scroll row `index` to the top of the viewport (ignored if out of range).
+    pub fn scroll_to(&mut self, index: usize, cx: &mut Context<Self>);
+    /// Select row `index`, scroll it into view and emit `Select` (ignored if out of range or unchanged).
+    pub fn select(&mut self, index: usize, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/virtual_list.rs

@@ -19,7 +19,7 @@ const MONTHS: [&str; 12] = [
 const SHORT: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /// Days since 1970-01-01 (Hinnant's days_from_civil).
-fn to_days(d: Date) -> i64 {
+pub(crate) fn to_days(d: Date) -> i64 {
     let y = d.year as i64 - (d.month <= 2) as i64;
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
@@ -28,7 +28,8 @@ fn to_days(d: Date) -> i64 {
     era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
 }
 
-fn from_days(z: i64) -> Date {
+/// Inverse of [`to_days`].
+pub(crate) fn from_days(z: i64) -> Date {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -40,6 +41,7 @@ fn from_days(z: i64) -> Date {
     Date::new((yoe + era * 400 + (month <= 2) as i64) as i32, month, day)
 }
 
+/// `d` shifted by `n` days (negative goes back).
 pub fn add_days(d: Date, n: i32) -> Date {
     from_days(to_days(d) + n as i64)
 }

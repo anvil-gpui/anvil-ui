@@ -2,6 +2,19 @@
 
 One entry per decision, newest first. Never rewrite an old entry: add a new one that supersedes it.
 
+## 2026-12-17: shadcn/ui port on hold
+Idea from the user: port shadcn/ui to GPUI with its own section on the site. On hold, nothing built. Two shapes were
+weighed: a `Theme::shadcn()` preset (zinc palette, smaller radii) that restyles every existing component, cheap and
+one codebase; or a separate shadcn-API component set, much bigger and prone to drift. The preset was the recommended
+first step. Other GPUI libraries (Longbridge gpui-component, which is already shadcn-styled, and newer ones) cover
+much of that ground, so a port would need a clear angle to stand apart.
+
+## 2026-12-17: Flagship batch 8 picks
+Month view (FullCalendar), Gantt chart (frappe-gantt), Tags input (Mantine), Virtual list (TanStack Virtual): the four
+ideas queued in HANDOFF, plus Input prefix/suffix text slots. `MonthView` is not called `Calendar` because the date
+picker already exports that name. VirtualList builds on GPUI's `uniform_list` (fixed row height). Adornments are text
+only for now; an element slot would need a render closure.
+
 ## 2026-12-16: Flagship batch 7 picks
 Image cropper (react-easy-crop), Terminal view (xterm.js as an output pane), JSON viewer (react-json-view),
 Segmented control (Mantine), Time picker (HeroUI TimeInput + Mantine). The last two roadmap candidates plus three gaps:

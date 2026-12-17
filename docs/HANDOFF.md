@@ -2,13 +2,13 @@
 
 Where things stand, for whoever picks this up next. Update at the end of every working session.
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-17_
 
 ## State
 
-- **Library** (`anvil-ui`, this repo): 66 components. The demo (`cargo run --example demo`)
-  has a tab per batch; batch 5 is "App shell" (`docs/demo-shell.png`), batch 6 "Site", batch 7 "Tools".
-- **Site** (`anvil-ui-site`, sibling checkout): GitHub Pages at https://anvil-gpui.github.io/anvil-ui-site/, lists 66 components.
+- **Library** (`anvil-ui`, this repo): 70 components. The demo (`cargo run --example demo`)
+  has a tab per batch; batch 5 is "App shell" (`docs/demo-shell.png`), batch 6 "Site", batch 7 "Tools", batch 8 "Planning".
+- **Site** (`anvil-ui-site`, sibling checkout): GitHub Pages at https://anvil-gpui.github.io/anvil-ui-site/, lists 70 components.
   The flagship showcase shows boards, planner and app shell (the content screenshot was swapped out).
 - Nothing published to crates.io yet; install is via git dependency.
 
@@ -21,11 +21,18 @@ Run `python scripts/gen_llms.py` (set `PYTHONUTF8=1` on Windows). It rewrites `l
 
 - Dropzone: dropping files from Explorer and the file picker are untested by hand (needs a real OS drag).
 - Terminal: stick-to-bottom while scrolled up is untested by hand (the demo log is static).
+- Batch 8 by hand: Tags input typing and suggestions, Virtual list jump-to-row and the Planning tab were checked.
+  Not yet: Gantt bar drag, Month view prev/next/today clicks, Tags input Backspace/comma, Virtual list arrow keys.
+  (Don't drive these with SendKeys: keystrokes land in whatever window is in front.)
 
 ## Next up
 
-- More flagship candidates: none queued. Ideas: month calendar view, tags input, gantt/timeline chart, virtual list.
-- Input has no prefix/suffix slot; NumberInput's "$" price case waits on it.
+- More flagship candidates: none queued.
+- On hold (user, 2026-12-17): shadcn/ui port with a site section; see DECISIONS.
+- Month view clips pills when a cell is under ~54px tall; `max_pills` is a fixed cap, not measured.
+  Day numbers in cells with events sit a few px higher than in empty cells.
+- Gantt: dragging past the task range clips instead of extending it.
+- Input adornments are text only (no icon/element slot).
 - NavigationMenu `active` is builder-only (no setter yet).
 - Rich text editor is deferred as its own project (see DECISIONS).
 - Custom domain for the site (swap canonical/og:url in `index.html`, add `CNAME`).

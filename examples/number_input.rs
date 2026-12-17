@@ -44,9 +44,8 @@ fn main() {
                     let qty_in = cx.new(|cx| Input::new(cx).label("Quantity").placeholder("0-99"));
                     let qty = cx.new(|_| NumberInput::new(qty_in).min(0.).max(99.));
                     qty.update(cx, |n, cx| n.set_value(Some(1.), cx));
-                    // ponytail: no prefix slot on Input, so the currency goes in the label
-                    let price_in = cx.new(|cx| Input::new(cx).label("Price ($)").placeholder("0.00"));
-                    let price = cx.new(|_| NumberInput::new(price_in).min(0.).step(0.5).precision(2));
+                    let price_in = cx.new(|cx| Input::new(cx).label("Price").placeholder("0.00"));
+                    let price = cx.new(|_| NumberInput::new(price_in).min(0.).step(0.5).precision(2).start_content("$"));
                     for (name, n) in [("quantity", &qty), ("price", &price)] {
                         cx.subscribe(n, move |this: &mut Demo, _, e: &NumberInputEvent, cx| {
                             let NumberInputEvent::Change(v) = e;
