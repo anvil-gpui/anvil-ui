@@ -202,6 +202,7 @@ impl Render for MonthView {
         let nav_btn = |id: &'static str, label: &'static str| {
             div()
                 .id(id)
+                .debug_selector(move || id.into())
                 .px_3()
                 .h(px(30.))
                 .flex()
@@ -350,5 +351,27 @@ mod tests {
     fn shift_month_wraps_years() {
         assert_eq!(shift_month(2025, 12, 1), (2026, 1));
         assert_eq!(shift_month(2025, 1, -1), (2024, 12));
+    }
+}
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+
+    #[gpui::test]
+    fn header_buttons_change_month(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::init);
+        let (m, cx) = cx.add_window_view(|_, cx| {
+            MonthView::new(cx).month(2026, 1).today(Some(Date::new(2025, 6, 10)))
+        });
+        for (button, want) in [
+            ("anvil-month-prev", (2025, 12)),
+            ("anvil-month-next", (2026, 1)),
+            ("anvil-month-today", (2025, 6)),
+        ] {
+            let at = cx.debug_bounds(button).unwrap().center();
+            cx.simulate_click(at, Default::default());
+            assert_eq!(m.read_with(cx, |m, _| (m.year, m.month)), want, "{button}");
+        }
     }
 }

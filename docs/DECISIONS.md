@@ -2,6 +2,16 @@
 
 One entry per decision, newest first. Never rewrite an old entry: add a new one that supersedes it.
 
+## 2026-12-19: Interactions are tested with GPUI's harness
+`gpui` with `test-support` is now a dev-dependency, so clicks, keys, drags and scrolling run off screen in
+`cargo test --lib`. It replaces driving a real window with OS keystrokes, which leaked into other apps.
+
+## 2026-12-19: Flagship batch 9 picks
+Node graph (React Flow), Chat (assistant-ui), Tour (driver.js), Hotkey recorder (react-hotkeys-hook recorder),
+Donut chart (shadcn charts). Chosen for AI and creative tools, the apps people build with GPUI. Chat only shows a
+thread: the host owns the model call and streams text in. `Role` and `Message` stay under `chat::`, and `Node` and
+`Edge` under `node_graph::`, because the names are too general for the crate root.
+
 ## 2026-12-19: Scroll-story site replaces the first landing page
 The user built a new site where scrolling writes a real `main.rs` and the app assembles beside it. Source is in
 `anvil-ui-site/scroll-story` (Vite + TypeScript); the built files are committed at that repo's root because Pages

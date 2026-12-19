@@ -1,6 +1,6 @@
 # Anvil UI
 
-> Themed, typed UI components for GPUI (the Rust UI framework behind Zed), version 0.1, 70 components. Builder APIs, HeroUI-inspired design, light and dark themes.
+> Themed, typed UI components for GPUI (the Rust UI framework behind Zed), version 0.1, 75 components. Builder APIs, HeroUI-inspired design, light and dark themes.
 
 Key facts for writing code with Anvil UI:
 - Call `anvil_ui::init(cx)` once at startup (key bindings) and install a theme: `cx.set_global(Theme::dark())`.
@@ -368,6 +368,75 @@ impl Chart:
 ```
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/chart.rs
+
+## chat
+
+AI-style chat thread: user bubbles, streamed markdown replies, a growing composer, stick-to-bottom scrolling.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Register the composer keys (Enter sends, Shift+Enter inserts a newline); call once at startup.
+pub fn bind_keys(cx: &mut App);
+/// Who wrote a message.
+pub enum Role {
+    /// The person using the app; shown as a right-aligned bubble.
+    User,
+    /// The model; shown full-width as markdown.
+    Assistant,
+}
+/// One message in the thread.
+pub struct Message {
+    /// Unique within the chat; returned by `push_message` and `start_reply`.
+    pub id: u64,
+    /// Author.
+    pub role: Role,
+    /// Raw text (markdown for assistant messages).
+    pub text: String,
+}
+/// Emitted by [`Chat`].
+pub enum ChatEvent {
+    /// The user sent this (trimmed) text; the message is already in the thread. Respond with `start_reply`.
+    Send(SharedString),
+    /// The user pressed stop while a reply was streaming. The host ends the reply with `finish_reply`.
+    Stop,
+}
+/// True when the scroll position is within a pixel of the end (`offset_y` is <= 0, `max_y` the scroll range).
+pub fn at_bottom(offset_y: f32, max_y: f32) -> bool;
+/// Whether the view keeps following new text: once following it keeps doing so until the user scrolls up
+/// (`wheel_up`), and it resumes whenever the view sits at the bottom.
+pub fn next_stick(stick: bool, wheel_up: bool, at_bottom: bool) -> bool;
+/// Chat thread entity. Build inside `cx.new(|cx| Chat::new(cx).suggestions([...]))`.
+pub struct Chat { /* private */ }
+impl Chat:
+    /// An empty thread with a "Message" placeholder.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Composer placeholder text.
+    pub fn placeholder(mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) -> Self;
+    /// Title shown while the thread is empty.
+    pub fn empty_title(mut self, title: impl Into<SharedString>) -> Self;
+    /// Suggestion chips shown while the thread is empty; clicking one sends it.
+    pub fn suggestions(mut self, items: impl IntoIterator<Item = impl Into<SharedString>>) -> Self;
+    /// Seed the thread with a message.
+    pub fn message(mut self, role: Role, text: impl Into<String>) -> Self;
+    /// The thread so far.
+    pub fn messages(&self) -> &[Message];
+    /// True while a reply is streaming.
+    pub fn is_streaming(&self) -> bool;
+    /// Append a message without emitting anything; returns its id.
+    pub fn push_message(&mut self, role: Role, text: impl Into<String>, cx: &mut Context<Self>) -> u64;
+    /// Remove every message and end any streaming reply.
+    pub fn clear(&mut self, cx: &mut Context<Self>);
+    /// Begin an empty assistant reply (shows a typing indicator); returns its id.
+    /// Ends a reply that was still streaming.
+    pub fn start_reply(&mut self, cx: &mut Context<Self>) -> u64;
+    /// Append text to the streaming reply `id`. Ignored for unknown or finished ids.
+    pub fn push_delta(&mut self, id: u64, text: &str, cx: &mut Context<Self>);
+    /// End the streaming reply `id` (re-enables sending), dropping it if no text arrived. Ignored for any other id.
+    pub fn finish_reply(&mut self, id: u64, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/chat.rs
 
 ## checkbox
 
@@ -802,6 +871,56 @@ impl Divider:
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/divider.rs
 
+## donut
+
+Donut and pie chart with hover pop-out, centre label, legend and click events (shadcn charts style).
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Where the legend goes.
+pub enum Legend {
+    /// To the right of the ring.
+    #[default]
+    Right,
+    /// Under the ring.
+    Bottom,
+    /// No legend.
+    Hidden,
+}
+/// Integer percentages of `values` (all must be >= 0) that sum to exactly 100 (largest remainder); empty if the total is 0.
+pub fn percents(values: &[f32]) -> Vec<u32>;
+/// Start/end angles (radians clockwise from 12 o'clock) of each slice, shrunk by half of `gap` on each side. A lone slice is a full ring.
+pub fn spans(values: &[f32], gap: f32) -> Vec<(f32, f32)>;
+/// Which span contains the point `(dx, dy)` measured from the centre; the hole, gaps and points outside the circle give `None`.
+pub fn hit_slice(spans: &[(f32, f32)], dx: f32, dy: f32, r_in: f32, r_out: f32) -> Option<usize>;
+/// Donut or pie chart entity. Build with `cx.new(|cx| DonutChart::new(cx).data(...))`.
+pub struct DonutChart { /* private */ }
+impl DonutChart:
+    /// An empty donut, 220 px, legend on the right.
+    pub fn new(_cx: &mut Context<Self>) -> Self;
+    /// `(label, value)` slices; zero, negative and non-finite values are skipped.
+    pub fn data(mut self, data: Vec<(SharedString, f32)>) -> Self;
+    /// Per-slice colors by data index; missing or `None` entries use the palette.
+    pub fn colors(mut self, colors: Vec<Option<Hsla>>) -> Self;
+    /// Ring thickness as a fraction of the radius, 0.0 to 1.0; 1.0 is a full pie.
+    pub fn thickness(mut self, t: f32) -> Self;
+    /// Diameter of the ring.
+    pub fn size(mut self, size: Pixels) -> Self;
+    /// Legend placement.
+    pub fn legend(mut self, legend: Legend) -> Self;
+    /// Big value and small caption shown in the hole (donuts only).
+    pub fn center(mut self, value: impl Into<SharedString>, caption: impl Into<SharedString>) -> Self;
+    /// Formats slice values in the legend, centre and tooltip.
+    pub fn format(mut self, f: impl Fn(f32) -> String + 'static) -> Self;
+    /// Called with the data index of a clicked slice or legend row.
+    pub fn on_click(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self;
+    /// Data index of the hovered slice, if any.
+    pub fn hovered(&self) -> Option<usize>;
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/donut.rs
+
 ## drawer
 
 Drawer that slides in from any edge, in sm, md, lg or full size.
@@ -989,6 +1108,50 @@ impl Heatmap:
 ```
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/heatmap.rs
+
+## hotkey
+
+Hotkey recorder field: click it, press a key combination, and it is captured and shown as key caps.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Emitted when the stored shortcut really changes (record, clear or `set_value`).
+pub enum HotkeyEvent {
+    /// The new shortcut, `None` when cleared.
+    Change(Option<Keystroke>),
+}
+/// Key-cap labels for a keystroke (modifiers first, then the key): mac symbols when `mac`, else Ctrl/Alt/Shift/Win.
+/// An empty key yields only the modifiers, which is how held modifiers are previewed.
+pub fn labels(ks: &Keystroke, mac: bool) -> Vec<SharedString>;
+/// Hotkey recorder entity. Build inside `cx.new(|cx| HotkeyRecorder::new(cx).label("Open palette"))`.
+pub struct HotkeyRecorder { /* private */ }
+impl HotkeyRecorder:
+    /// An empty, enabled recorder that rejects bare printable keys.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Label above the field.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self;
+    /// Text shown when no shortcut is set (default "Click to record").
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self;
+    /// Helper text under the field.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self;
+    /// Ignore clicks and keys, dimmed.
+    pub fn disabled(mut self, disabled: bool) -> Self;
+    /// Accept printable keys without ctrl/alt/cmd/win (default: rejected; function keys are always allowed).
+    pub fn allow_bare_keys(mut self, allow: bool) -> Self;
+    /// Initial shortcut parsed with `Keystroke::parse` syntax (`"ctrl-shift-p"`); an invalid string is ignored.
+    pub fn default_value(mut self, shortcut: &str) -> Self;
+    /// Conflict check run on each recorded shortcut; a returned message is shown in the danger color and the value is not changed.
+    pub fn validate(mut self, f: impl Fn(&Keystroke) -> Option<SharedString> + 'static) -> Self;
+    /// The current shortcut.
+    pub fn value(&self) -> Option<&Keystroke>;
+    /// Whether the field is waiting for a key combination.
+    pub fn is_recording(&self) -> bool;
+    /// Set or clear the shortcut from code; emits `Change` only if it differs.
+    pub fn set_value(&mut self, value: Option<Keystroke>, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/hotkey.rs
 
 ## hover_card
 
@@ -1559,6 +1722,129 @@ impl NavigationMenu:
 ```
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/navigation_menu.rs
+
+## node_graph
+
+Node graph editor (React Flow style): pannable, zoomable canvas of nodes with ports joined by bezier edges.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// A node: titled card with named input ports on the left and output ports on the right.
+pub struct Node {
+    /// Unique id.
+    pub id: usize,
+    /// Header title.
+    pub title: SharedString,
+    /// Top-left in graph coordinates.
+    pub position: (f32, f32),
+    /// Input port names (left edge).
+    pub inputs: Vec<SharedString>,
+    /// Output port names (right edge).
+    pub outputs: Vec<SharedString>,
+    /// Optional one-line body text.
+    pub body: Option<SharedString>,
+    /// Optional header accent color.
+    pub accent: Option<Hsla>,
+}
+impl Node:
+    /// A node with no ports at `position`.
+    pub fn new(id: usize, title: impl Into<SharedString>, position: (f32, f32)) -> Self;
+    /// Append an input port.
+    pub fn input(mut self, name: impl Into<SharedString>) -> Self;
+    /// Append an output port.
+    pub fn output(mut self, name: impl Into<SharedString>) -> Self;
+    /// One-line body text.
+    pub fn body(mut self, body: impl Into<SharedString>) -> Self;
+    /// Header accent color.
+    pub fn accent(mut self, color: Hsla) -> Self;
+    /// Node size (w, h) in graph units.
+    pub fn size(&self) -> (f32, f32);
+    /// Port center in graph coordinates.
+    pub fn port_pos(&self, output: bool, index: usize) -> (f32, f32);
+/// A connection from an output port to an input port.
+pub struct Edge {
+    /// (node id, output index).
+    pub from: (usize, usize),
+    /// (node id, input index).
+    pub to: (usize, usize),
+}
+/// What is selected.
+pub enum Selection {
+    /// Nothing.
+    None,
+    /// A node by id.
+    Node(usize),
+    /// An edge.
+    Edge(Edge),
+}
+/// Emitted by [`NodeGraph`].
+pub enum NodeGraphEvent {
+    /// A node drag ended (id, new position).
+    NodeMoved(usize, (f32, f32)),
+    /// An edge was created.
+    Connected(Edge),
+    /// An edge was removed (deleted, replaced or its node removed).
+    Disconnected(Edge),
+    /// The selection changed.
+    SelectionChanged(Selection),
+    /// A node (and its edges) was removed.
+    NodeRemoved(usize),
+}
+/// Pan and zoom: screen = graph * zoom + pan (screen relative to the component's top-left).
+pub struct View {
+    /// Screen offset of the graph origin.
+    pub pan: (f32, f32),
+    /// Scale, clamped to 0.25..=2.
+    pub zoom: f32,
+}
+/// Graph point -> screen point.
+pub fn to_screen(g: (f32, f32), v: View) -> (f32, f32);
+/// Screen point -> graph point.
+pub fn to_graph(s: (f32, f32), v: View) -> (f32, f32);
+/// View after scaling by `factor` (clamped) keeping the graph point under screen point `at` fixed.
+pub fn zoom_at(v: View, at: (f32, f32), factor: f32) -> View;
+/// View that centers the graph-space box `(min, max)` in a viewport of `vp` with `pad` px margin.
+pub fn fit_view(bbox: ((f32, f32), (f32, f32)), vp: (f32, f32), pad: f32) -> View;
+/// Cubic bezier control points for a wire from output `a` to input `b` (any consistent units).
+pub fn curve(a: (f32, f32), b: (f32, f32)) -> [(f32, f32); 4];
+/// Distance from `p` to the bezier `c`, approximated by a 32-segment polyline.
+pub fn dist_to_curve(p: (f32, f32), c: &[(f32, f32); 4]) -> f32;
+/// Topmost (last) node containing graph point `g`: (id, in header).
+pub fn hit_node(nodes: &[Node], g: (f32, f32)) -> Option<(usize, bool)>;
+/// Port within `radius` (graph units) of `g`: (node id, is_output, index).
+pub fn hit_port(nodes: &[Node], g: (f32, f32), radius: f32) -> Option<(usize, bool, usize)>;
+/// First edge of `curves` (screen-space beziers) within `tol` of `p`.
+pub fn hit_edge(curves: &[(Edge, [(f32, f32); 4])], p: (f32, f32), tol: f32) -> Option<Edge>;
+/// Node graph entity. Build with `cx.new(|cx| NodeGraph::new(cx).nodes(..).edges(..))`.
+pub struct NodeGraph { /* private */ }
+impl NodeGraph:
+    /// An empty graph at zoom 1.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Initial nodes.
+    pub fn nodes(mut self, nodes: Vec<Node>) -> Self;
+    /// Initial edges (not validated).
+    pub fn edges(mut self, edges: Vec<Edge>) -> Self;
+    /// The nodes.
+    pub fn get_nodes(&self) -> &[Node];
+    /// The edges.
+    pub fn get_edges(&self) -> &[Edge];
+    /// Current selection.
+    pub fn selection(&self) -> Selection;
+    /// Current pan and zoom.
+    pub fn view(&self) -> View;
+    /// Add a node.
+    pub fn add_node(&mut self, node: Node, cx: &mut Context<Self>);
+    /// Remove a node and its edges (emitting `Disconnected` per edge, then `NodeRemoved`).
+    pub fn remove_node(&mut self, id: usize, cx: &mut Context<Self>);
+    /// Connect output `from` to input `to`. Rejects self connections, duplicates and unknown ports;
+    /// an input holds one edge, so an existing one is replaced. Returns whether an edge was added.
+    pub fn connect(&mut self, from: (usize, usize), to: (usize, usize), cx: &mut Context<Self>) -> bool;
+    /// Zoom and pan so every node is visible. Before the first paint it waits until the size is known.
+    pub fn fit_to_view(&mut self, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/node_graph.rs
 
 ## number_input
 
@@ -2758,6 +3044,69 @@ pub fn tooltip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) 
 ```
 
 Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tooltip.rs
+
+## tour
+
+Guided product tour: dims the window, spotlights a target element and shows a step popover beside it.
+
+Kind: entity: create with cx.new(...), keep the Entity in your view, subscribe to its events
+
+```rust
+/// Register key bindings (right/enter next, left back, escape skip); call once at startup.
+pub fn bind_keys(cx: &mut App);
+/// Which side of the target the popover prefers.
+pub enum Side {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+/// One tour step: an optional target id (see [`Tour::target`]), a title and a body.
+pub struct TourStep { /* private */ }
+impl TourStep:
+    /// A step spotlighting the element registered under `target`.
+    pub fn new(target: impl Into<SharedString>, title: impl Into<SharedString>, body: impl Into<SharedString>) -> Self;
+    /// A step with no target: the popover is centered in the window.
+    pub fn centered(title: impl Into<SharedString>, body: impl Into<SharedString>) -> Self;
+    /// Preferred popover side (falls back to one with room).
+    pub fn side(mut self, side: Side) -> Self;
+/// Emitted by [`Tour`].
+pub enum TourEvent {
+    /// The tour moved to (or started at) this step index.
+    StepChanged(usize),
+    /// The user finished the last step.
+    Finished,
+    /// The user skipped the tour (close button or Escape).
+    Skipped,
+}
+/// Popover top-left and the side chosen: `pref` first, then bottom, top, right, left; if none fits, the least-overflowing
+/// side. Always clamped inside the window.
+pub fn place(target: Bounds<Pixels>, pop: Size<Pixels>, win: Size<Pixels>, pref: Option<Side>) -> (Point<Pixels>, Side);
+/// Guided tour entity. Create with `cx.new(|cx| Tour::new(cx).step(..))`, render it once at the root of the host's view,
+/// and wrap each spotlight target with [`Tour::target`].
+pub struct Tour { /* private */ }
+impl Tour:
+    /// An empty, closed tour.
+    pub fn new(cx: &mut Context<Self>) -> Self;
+    /// Append a step.
+    pub fn step(mut self, step: TourStep) -> Self;
+    /// Wrap `child` so its window bounds are recorded under `id` each frame. Returns a plain `Div` to style further.
+    pub fn target(&self, id: impl Into<SharedString>, child: impl IntoElement) -> Div;
+    /// Whether the tour is showing.
+    pub fn is_open(&self) -> bool;
+    /// Index of the current step while open.
+    pub fn step_index(&self) -> Option<usize>;
+    /// Open at the first step, remembering the focused element and taking focus. No-op without steps or when open.
+    pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    /// Advance; on the last step finish the tour (`Finished`).
+    pub fn next(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    /// Go back one step; does nothing on the first step.
+    pub fn back(&mut self, cx: &mut Context<Self>);
+    /// Close silently and restore the previously focused element.
+    pub fn stop(&mut self, window: &mut Window, cx: &mut Context<Self>);
+```
+
+Example: https://raw.githubusercontent.com/anvil-gpui/anvil-ui/main/examples/tour.rs
 
 ## tree
 

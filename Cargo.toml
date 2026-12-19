@@ -13,6 +13,7 @@ gpui = "0.3"
 unicode-segmentation = "1"
 
 [dev-dependencies]
+gpui = { version = "0.3", features = ["test-support"] } # simulated clicks and keys in #[gpui::test]
 gpui_platform = "0.3"
 
 [workspace]
