@@ -2,6 +2,11 @@
 
 One entry per decision, newest first. Never rewrite an old entry: add a new one that supersedes it.
 
+## 2026-12-19: Scroll-story site replaces the first landing page
+The user built a new site where scrolling writes a real `main.rs` and the app assembles beside it. Source is in
+`anvil-ui-site/scroll-story` (Vite + TypeScript); the built files are committed at that repo's root because Pages
+serves it without a build step. Component data and counts come from `gen_llms.py`, so nothing is counted by hand.
+
 ## 2026-12-17: shadcn/ui port on hold
 Idea from the user: port shadcn/ui to GPUI with its own section on the site. On hold, nothing built. Two shapes were
 weighed: a `Theme::shadcn()` preset (zinc palette, smaller radii) that restyles every existing component, cheap and

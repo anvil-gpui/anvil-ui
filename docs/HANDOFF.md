@@ -2,20 +2,22 @@
 
 Where things stand, for whoever picks this up next. Update at the end of every working session.
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-19_
 
 ## State
 
 - **Library** (`anvil-ui`, this repo): 70 components. The demo (`cargo run --example demo`)
   has a tab per batch; batch 5 is "App shell" (`docs/demo-shell.png`), batch 6 "Site", batch 7 "Tools", batch 8 "Planning".
 - **Site** (`anvil-ui-site`, sibling checkout): GitHub Pages at https://anvil-gpui.github.io/anvil-ui-site/, lists 70 components.
-  The flagship showcase shows boards, planner and app shell (the content screenshot was swapped out).
+  Source in its `scroll-story/` folder; the repo root is build output (see DECISIONS 2026-12-19).
 - Nothing published to crates.io yet; install is via git dependency.
 
 ## After every batch
 
 Run `python scripts/gen_llms.py` (set `PYTHONUTF8=1` on Windows). It rewrites `llms.txt`, `llms-full.txt`,
-`mcp/components.json` and the site's copies of the llms files. New modules need a `//!` summary line.
+`mcp/components.json`, the site's copies of the llms files and its `scroll-story/public/components.json`.
+Then, in `anvil-ui-site/scroll-story`: add a thumbnail per new component in `src/previews.ts`, run `npm run ship`, and commit.
+New modules need a `//!` summary line.
 
 ## Open checks
 
@@ -35,7 +37,7 @@ Run `python scripts/gen_llms.py` (set `PYTHONUTF8=1` on Windows). It rewrites `l
 - Input adornments are text only (no icon/element slot).
 - NavigationMenu `active` is builder-only (no setter yet).
 - Rich text editor is deferred as its own project (see DECISIONS).
-- Custom domain for the site (swap canonical/og:url in `index.html`, add `CNAME`).
+- Custom domain for the site (swap canonical/og URLs in the site's `scroll-story/index.html`, add `CNAME` at the root).
 - Clippy is now installed: 10 older lint warnings remain in pre-batch-5 files (style only).
 - Harvest `ponytail:` comments (70 or so) into a known-limits list before 0.1 on crates.io.
 

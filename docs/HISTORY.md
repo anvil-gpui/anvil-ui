@@ -2,6 +2,10 @@
 
 What shipped, newest first. Commit hashes are in this repo unless marked _site_.
 
+## 2026-12-19
+- `gen_llms.py` also writes the site's `scroll-story/public/components.json`, which feeds its component index and counts.
+- _site_ New scroll-story site, with metadata, share image and FAQ, opened as a PR to replace the landing page.
+
 ## 2026-12-17
 - `3b643b3` Flagship batch 8: Month view, Gantt chart, Tags input, Virtual list (70 total), plus Input
   `start_content`/`end_content` text adornments (NumberInput forwards them; the "$" price case works).
