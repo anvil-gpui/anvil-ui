@@ -417,3 +417,28 @@ mod tests {
         assert_eq!(commit(&t, "c", Some(3), false).as_deref(), Some("c"));
     }
 }
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+
+    #[gpui::test]
+    fn comma_enter_and_backspace_edit_tags(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::init);
+        let (t, cx) = cx.add_window_view(|_, cx| TagsInput::new(cx));
+        cx.run_until_parked();
+        let values = |cx: &mut gpui::VisualTestContext| {
+            t.read_with(cx, |t, _| t.values().iter().map(|v| v.to_string()).collect::<Vec<_>>())
+        };
+        t.update_in(cx, |t, window, cx| t.input.as_ref().unwrap().read(cx).focus_handle(cx).focus(window, cx));
+        cx.simulate_input("rust,go");
+        assert_eq!(values(cx), ["rust"]);
+        cx.simulate_keystrokes("enter");
+        assert_eq!(values(cx), ["rust", "go"]);
+        cx.simulate_input("x");
+        cx.simulate_keystrokes("backspace"); // deletes the typed letter, not a tag
+        assert_eq!(values(cx), ["rust", "go"]);
+        cx.simulate_keystrokes("backspace");
+        assert_eq!(values(cx), ["rust"]);
+    }
+}

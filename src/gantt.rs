@@ -344,6 +344,7 @@ impl Render for Gantt {
             let sel = self.selected == Some(i);
             let mut bar = div()
                 .id(SharedString::from(format!("gantt-bar-{}", t.id)))
+                .debug_selector(|| format!("gantt-bar-{}", t.id))
                 .absolute()
                 .left(px(l))
                 .top(px(cy - BAR_H / 2.))
@@ -459,5 +460,30 @@ mod tests {
         assert_eq!(snap_days(15., 28.), 1);
         assert_eq!(snap_days(-43., 28.), -2);
         assert_eq!(snap_days(56., 28.), 2);
+    }
+}
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+
+    #[gpui::test]
+    fn dragging_a_bar_moves_it_by_whole_days(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::init);
+        let (g, cx) = cx.add_window_view(|_, cx| {
+            Gantt::new(cx)
+                .col_width(20.)
+                .tasks([GanttTask::new("a", "A", Date::new(2026, 1, 5), Date::new(2026, 1, 9))])
+        });
+        let from = cx.debug_bounds("gantt-bar-a").unwrap().center();
+        let none = gpui::Modifiers::default();
+        cx.simulate_mouse_down(from, MouseButton::Left, none);
+        // 47 px at 20 px a day rounds to 2 days.
+        for dx in [10., 30., 47.] {
+            cx.simulate_mouse_move(from + point(px(dx), px(0.)), MouseButton::Left, none);
+        }
+        cx.simulate_mouse_up(from + point(px(47.), px(0.)), MouseButton::Left, none);
+        let got = g.read_with(cx, |g, _| (g.tasks[0].start, g.tasks[0].end));
+        assert_eq!(got, (Date::new(2026, 1, 7), Date::new(2026, 1, 11)));
     }
 }

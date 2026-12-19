@@ -1,4 +1,5 @@
 use anvil_ui::{
+    Chat, ChatEvent, DonutChart, HotkeyRecorder, NodeGraph, Tour, TourStep, chat::Role, node_graph::{Edge, Node},
     Gantt, GanttTask, MonthEvent, MonthView, TagsInput, VirtualList, month_view::WeekStart,
     ImageCropper, JsonView, Segmented, Terminal, Time, TimePicker,
     HoverCard, NavLink, NavigationMenu, NumberInput, Rating, Timeline, TimelineItem,
@@ -93,6 +94,11 @@ struct Demo {
     month: Entity<MonthView>,
     topics: Entity<TagsInput>,
     vlist: Entity<VirtualList>,
+    graph: Entity<NodeGraph>,
+    chat: Entity<Chat>,
+    donut: Entity<DonutChart>,
+    hotkey: Entity<HotkeyRecorder>,
+    tour: Entity<Tour>,
 }
 
 impl Demo {
@@ -111,6 +117,44 @@ impl Demo {
                     .child(Markdown::new("demo-md", DOC)),
             )
             .child(div().id("docs-diff").flex_1().h_full().overflow_y_scroll().child(self.diff.clone()))
+    }
+
+    fn studio_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let tour = self.tour.read(cx);
+        let start = self.tour.clone();
+        div()
+            .size_full()
+            .flex()
+            .gap_8()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap_6()
+                    .child(tour.target("graph", self.graph.clone()).flex_1().min_h_0())
+                    .child(
+                        div()
+                            .flex()
+                            .gap_8()
+                            .child(tour.target("donut", self.donut.clone()))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_4()
+                                    .child(tour.target("hotkey", self.hotkey.clone()))
+                                    .child(div().flex().child(
+                                        Button::new("take-tour", "Take the tour")
+                                            .color(Color::Primary)
+                                            .on_click(move |_, w, cx| start.update(cx, |t, cx| t.start(w, cx))),
+                                    ).child(self.tour.clone())),
+                            ),
+                    ),
+            )
+            .child(tour.target("chat", self.chat.clone()).w(px(400.)).h_full())
     }
 
     fn planning_page(&self) -> impl IntoElement {
@@ -917,6 +961,44 @@ fn main() {
                 MonthEvent::new("6", "Offsite", md(23)).color(chip::Color::Danger),
             ])
         });
+        let graph = cx.new(|cx| {
+            let mut g = NodeGraph::new(cx)
+                .nodes(vec![
+                    Node::new(1, "Load image", (0., 60.)).output("image").body("photo.png"),
+                    Node::new(2, "Blur", (250., 0.)).input("image").output("image").body("radius 4px"),
+                    Node::new(3, "Sharpen", (250., 130.)).input("image").output("image"),
+                    Node::new(4, "Blend", (500., 50.)).input("a").input("b").output("out"),
+                ])
+                .edges([((1, 0), (2, 0)), ((1, 0), (3, 0)), ((2, 0), (4, 0)), ((3, 0), (4, 1))].map(|(from, to)| Edge { from, to }).to_vec());
+            g.fit_to_view(cx);
+            g
+        });
+        let chat = cx.new(|cx| {
+            Chat::new(cx)
+                .message(Role::User, "What can you render?")
+                .message(Role::Assistant, "Replies are **markdown**:\n\n- lists and `code`\n- tables and links\n\n```rust\nchat.push_delta(id, \"hi\", cx);\n```\n")
+        });
+        cx.subscribe(&chat, |_, chat, e: &ChatEvent, cx| {
+            if let ChatEvent::Send(text) = e {
+                let reply = format!("You said: *{text}*");
+                chat.update(cx, |c, cx| c.push_message(Role::Assistant, reply, cx));
+            }
+        })
+        .detach();
+        let donut = cx.new(|cx| {
+            DonutChart::new(cx)
+                .data(vec![("Direct".into(), 4210.), ("Search".into(), 3120.), ("Referral".into(), 1480.), ("Social".into(), 960.)])
+                .center("9,770", "Visitors")
+                .size(px(180.))
+        });
+        let hotkey = cx.new(|cx| HotkeyRecorder::new(cx).label("Open palette").default_value("ctrl-shift-p").description("Click, then press keys"));
+        let tour = cx.new(|cx| {
+            Tour::new(cx)
+                .step(TourStep::new("graph", "Node graph", "Drag nodes by the header and wire their ports."))
+                .step(TourStep::new("donut", "Donut chart", "Hover a slice to see its value."))
+                .step(TourStep::new("hotkey", "Hotkey recorder", "Click and press a key combination."))
+                .step(TourStep::new("chat", "Chat", "Send a message; Shift+Enter adds a line."))
+        });
         let topics = cx.new(|cx| {
             TagsInput::new(cx)
                 .label("Topics")
@@ -1046,6 +1128,11 @@ fn main() {
             gantt,
             month,
             topics,
+            graph,
+            chat,
+            donut,
+            hotkey,
+            tour,
             vlist,
         }
     }
@@ -1455,7 +1542,7 @@ impl Render for Demo {
                 )
             });
 
-        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").tab("App shell").tab("Site").tab("Tools").tab("Planning").selected(self.page).on_change(cx.listener(
+        let tabs = Tabs::new("pages").tab("Basics").tab("More").tab("Data").tab("Flagship").tab("Boards").tab("Content").tab("Docs").tab("Planner").tab("App shell").tab("Site").tab("Tools").tab("Planning").tab("Studio").selected(self.page).on_change(cx.listener(
             |this, i: &usize, _, cx| {
                 this.page = *i;
                 cx.notify();
@@ -1484,8 +1571,10 @@ impl Render for Demo {
             self.site_page(cx).into_any_element()
         } else if self.page == 10 {
             self.tools_page().into_any_element()
-        } else {
+        } else if self.page == 11 {
             self.planning_page().into_any_element()
+        } else {
+            self.studio_page(cx).into_any_element()
         };
 
         div()

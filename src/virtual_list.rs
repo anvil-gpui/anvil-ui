@@ -272,3 +272,20 @@ mod tests {
         assert_eq!(move_selection(Some(7), 5, Move::Prev, 3), Some(4)); // stale index past the end clamps
     }
 }
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn arrow_keys_move_selection(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (list, cx) = cx.add_window_view(|_, cx| {
+            VirtualList::new(cx, 100, |i, _, _| div().child(i.to_string()).into_any_element())
+        });
+        list.update_in(cx, |l, window, cx| l.focus_handle(cx).focus(window, cx));
+        cx.simulate_keystrokes("down down end up");
+        assert_eq!(list.read_with(cx, |l, _| l.selected_index()), Some(98));
+    }
+}

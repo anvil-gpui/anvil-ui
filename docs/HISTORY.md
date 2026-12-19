@@ -3,6 +3,13 @@
 What shipped, newest first. Commit hashes are in this repo unless marked _site_.
 
 ## 2026-12-19
+- Flagship batch 9: Node graph, Chat, Tour, Hotkey recorder, Donut chart (75 total).
+  New "Studio" demo tab and `docs/demo-studio.png`.
+  Fixed in review: Tour spotlighted the area below its target, had square corners, and kept lighting targets that had
+  gone; Node graph fitted to a guessed size on launch; Chat snapped back when scrolling up slowly and left a dead
+  typing indicator when stopped before any text; Hotkey recorder kept recording after its clear button was clicked.
+- Simulated-input tests, also covering the batch 8 checks left open (Gantt drag, Month view buttons, Tags input
+  comma and Backspace, Virtual list arrow keys). All passed without code fixes.
 - `gen_llms.py` also writes the site's `scroll-story/public/components.json`, which feeds its component index and counts.
 - _site_ New scroll-story site, with metadata, share image and FAQ, opened as a PR to replace the landing page.
 
