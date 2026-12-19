@@ -132,6 +132,16 @@ def main() -> None:
     if site.is_dir():
         (site / "llms.txt").write_text(index, encoding="utf-8", newline="\n")
         (site / "llms-full.txt").write_text(full, encoding="utf-8", newline="\n")
+    public = site / "scroll-story" / "public"  # source of the site's component index and counts
+    if public.is_dir():
+        index_data = [
+            {"name": c["name"], "summary": c["summary"], "kind": c["kind"].split(":")[0], "api": c["api"]}
+            for c in comps
+            if c["name"] != "theme"
+        ]
+        (public / "components.json").write_text(
+            json.dumps(index_data, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+        )
     print(f"{len(comps)} modules -> llms.txt ({len(index)} B), llms-full.txt ({len(full)} B)")
 
 
